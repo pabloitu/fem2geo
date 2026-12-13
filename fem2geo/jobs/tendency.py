@@ -8,7 +8,7 @@ as poles on top.
 
 Tendency variants:
 
-- ``slip``: normalized slip tendency Ts' (Morris and Ferrill, 1996), range [0, 1].
+- ``slip``: normalized slip tendency Ts' (Morris et al., 1996), range [0, 1].
 - ``dilation``: dilation tendency Td (Ferrill et al., 2020), range [0, 1].
 - ``summarized``: Ts' + Td (Jolie et al., 2016), range [0, 2].
 
@@ -17,6 +17,7 @@ Config reference
 job: tendency
 schema: adeli                       # built-in schema name (default: adeli)
 variant: slip                       # slip | dilation | summarized
+pore_pressure: 0.0                  # optional, positive, in stress units
 
 model: path/to/model.vtu            # relative to this config file
 
@@ -122,6 +123,7 @@ def parse_common(cfg, job_dir):
         "model_path": (job_dir / cfg["model"]).resolve(),
         "job_dir": job_dir,
         "variant": variant,
+        "pf": float(cfg.get("pore_pressure", 0.0)),
         "title": plot.get("title", ""),
         "figsize": plot.get("figsize", [8, 8]),
         "dpi": plot.get("dpi", 200),
@@ -164,9 +166,11 @@ def compute(ax, model, site, params, cbar=True):
     avg_stress = model.avg_tensor("stress")
     ms, md = grid_nodes(params["n_strikes"], params["n_dips"])
     cs, cd = grid_centers(ms, md)
-    vals = FUNCTIONS[variant](
-        avg_stress, cs.ravel(), cd.ravel()
-    ).reshape(cs.shape)
+    kw = {} if variant == "dilation" else {"pf": params["pf"]}
+    vals = FUNCTIONS[variant](avg_stress, cs.ravel(), cd.ravel(), **kw)
+    vals = vals.reshape(cs.shape)
+    if np.all(np.isnan(vals)):
+        log.warning(f"  {variant} tendency undefined for this stress state")
 
     stereo_field(
         ax, ms, md, vals,
