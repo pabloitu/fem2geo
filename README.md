@@ -10,7 +10,7 @@
 [![codecov](https://codecov.io/gh/pabloitu/fem2geo/graph/badge.svg?token=Q55UKQGTY0)](https://codecov.io/gh/pabloitu/fem2geo)
 [![PyPI - Version](https://img.shields.io/pypi/v/fem2geo)](https://pypi.org/project/fem2geo)
 ![PyPI - Python Version](https://img.shields.io/pypi/pyversions/fem2geo)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19096967.svg)](https://doi.org/10.5281/zenodo.19096967)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19096112.svg)](https://doi.org/10.5281/zenodo.19096112)
 
 **Physics-Based Modeling to Structural Geology**
 

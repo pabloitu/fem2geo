@@ -40,11 +40,11 @@ The `dev` extras install testing, linting, and documentation dependencies.
 
 ### Workflow
 
-1. Branch off `master`: `git checkout -b {feature-name}`
+1. Branch off `main`: `git checkout -b {feature-name}`
 2. Make changes, with tests covering the new behaviour
 3. Run the test suite: `pytest tests/`
 4. Format with `black .`
-5. Open a pull request against `master` and link the related issue
+5. Open a pull request against `main` and link the related issue
 
 Keep pull requests focused. A small PR with one concern is easier to review
 than a sprawling one.
