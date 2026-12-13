@@ -212,7 +212,7 @@ def stereo_slip_arrow(
         if np.isnan(signed_rake[i]):
             continue
 
-        plunge, azm = line_rake2sphe(strike[i], dip[i], abs(signed_rake[i]))
+        plunge, azm = line_rake2sphe(strike[i], dip[i], signed_rake[i] % 180.0)
 
         sx, sy = mplstereonet.line(plunge, azm)
         sx, sy = sx[0], sy[0]

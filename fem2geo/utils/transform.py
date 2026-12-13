@@ -194,7 +194,7 @@ def plane_basis_enu(strike, dip):
     orthogonal unit vectors forming a right-handed basis.
 
     The dip vector plunges at the dip angle toward ``strike + 90°``. The normal_vec
-    points away from the dipping side (upward for non-vertical planes).
+    points toward the footwall (downward for non-vertical planes).
 
     Parameters
     ----------
@@ -237,6 +237,10 @@ def line_rake2sphe(strike, dip, rake):
     """
     Unsigned rake on a plane to spherical line coordinates.
 
+    Rake is measured from the strike direction toward the up-dip direction, as in
+    :func:`line_enu2rake` and :func:`slip_rake2enu`, so a signed rake ``r`` and its
+    unsigned form ``r % 180`` give the same line.
+
     Parameters
     ----------
     strike : float or array-like
@@ -258,8 +262,8 @@ def line_rake2sphe(strike, dip, rake):
     d = np.deg2rad(dip)
     r = np.deg2rad(rake)
 
-    plunge = np.rad2deg(np.arcsin(np.clip(np.sin(r) * np.sin(d), -1.0, 1.0)))
-    azimuth = np.rad2deg(s + np.arctan2(np.cos(d) * np.sin(r), np.cos(r)))
+    plunge = -np.rad2deg(np.arcsin(np.clip(np.sin(r) * np.sin(d), -1.0, 1.0)))
+    azimuth = np.rad2deg(s - np.arctan2(np.cos(d) * np.sin(r), np.cos(r)))
 
     # canonicalize: if plunge < 0, flip azimuth and take abs(plunge)
     flip = plunge < 0
@@ -320,8 +324,7 @@ def line_enu2rake(enu, strike, dip, check=False, tol=5e-3):
     cu = np.einsum("ij,ij->i", enu, -dip_vec)
     rake = np.rad2deg(np.arctan2(cu, cs))
 
-    rake = rake % 360.0
-    rake = np.where(rake > 180.0, 360.0 - rake, rake)
+    rake = rake % 180.0
 
     if scalar:
         return float(rake[0])
@@ -411,8 +414,9 @@ def plane_sphe2enu(strike, dip):
     """
     Plane (strike/dip) to ENU unit normal.
 
-    Computes the normal as the cross product of the strike direction (horizontal,
-    azimuth = strike) and the dip vector (plunging with dip angle toward strike + 90°).
+    The normal is ``dip_vec x strike_vec`` from :func:`plane_basis_enu`. It points
+    toward the hanging wall: upward for non-vertical planes and toward
+    ``strike + 90`` for vertical planes (right-hand rule).
 
     Parameters
     ----------
@@ -423,42 +427,16 @@ def plane_sphe2enu(strike, dip):
     -------
     numpy.ndarray, shape (3,) or (N, 3)
     """
-    strike = np.asarray(strike, dtype=float)
-    dip = np.asarray(dip, dtype=float)
-    scalar = strike.ndim == 0 and dip.ndim == 0
-
-    # v1: strike direction in ENU (plunge=0, azimuth=strike)
-    v1 = line_sphe2enu(np.zeros_like(strike), strike)
-
-    # v2: dip vector in ENU (plunge=dip, azimuth=strike+90)
-    v2 = line_sphe2enu(dip, strike + 90.0)
-
-    n = np.cross(v1, v2)
-    norms = np.linalg.norm(n, axis=-1, keepdims=True)
-    n = n / np.where(norms < 1e-12, 1.0, norms)
-
-    # canonicalize Up >= 0 (handle vertical planes where Up ~ 0)
-    if n.ndim == 1:
-        if abs(n[2]) < 1e-12 and n[0] < 0:
-            n *= -1
-        elif n[2] < 0:
-            n *= -1
-    else:
-        vert = np.abs(n[..., 2]) < 1e-12
-        flip_vert = vert & (n[..., 0] < 0)
-        flip_down = ~vert & (n[..., 2] < 0)
-        n[flip_vert] *= -1
-        n[flip_down] *= -1
-
-    return n.squeeze() if scalar else n
+    _, _, n = plane_basis_enu(strike, dip)
+    return -n
 
 
 def plane_sphe2ned(strike, dip):
     """
-    Plane (strike/dip) to NED unit normal, canonicalized Down >= 0.
+    Plane (strike/dip) to NED unit normal.
 
-    Computes the normal as the cross product of the strike direction
-    and the dip vector, both in NED coordinates.
+    Opposite of :func:`plane_sphe2enu`: points toward the footwall, downward for
+    non-vertical planes and toward ``strike - 90`` for vertical planes.
 
     Parameters
     ----------
@@ -469,34 +447,7 @@ def plane_sphe2ned(strike, dip):
     -------
     numpy.ndarray, shape (3,) or (N, 3)
     """
-    strike = np.asarray(strike, dtype=float)
-    dip = np.asarray(dip, dtype=float)
-    scalar = strike.ndim == 0 and dip.ndim == 0
-
-    # v1: strike direction in NED (plunge=0, azimuth=strike)
-    v1 = line_sphe2ned(np.zeros_like(strike), strike)
-
-    # v2: dip vector in NED (plunge=dip, azimuth=strike+90)
-    v2 = line_sphe2ned(dip, strike + 90.0)
-
-    n = np.cross(v1, v2)
-    norms = np.linalg.norm(n, axis=-1, keepdims=True)
-    n = n / np.where(norms < 1e-12, 1.0, norms)
-
-    # canonicalize D >= 0 (handle horizontal normals)
-    if n.ndim == 1:
-        if abs(n[2]) < 1e-12 and n[1] > 0:
-            n *= -1
-        elif n[2] < 0:
-            n *= -1
-    else:
-        horiz = np.abs(n[..., 2]) < 1e-12
-        flip_horiz = horiz & (n[..., 1] > 0)
-        flip_up = ~horiz & (n[..., 2] < 0)
-        n[flip_horiz] *= -1
-        n[flip_up] *= -1
-
-    return n.squeeze() if scalar else n
+    return -enu2ned(plane_sphe2enu(strike, dip))
 
 
 def plane_pole2sphe(plunge, azimuth):

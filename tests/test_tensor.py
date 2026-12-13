@@ -431,3 +431,101 @@ class TestResolvedRakeNewSignature(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestTendencyValues(unittest.TestCase):
+
+    def setUp(self):
+        ms, md = tr.grid_nodes(360, 90)
+        cs, cd = tr.grid_centers(ms, md)
+        self.strikes, self.dips = cs.ravel(), cd.ravel()
+
+    def brute_max(self, S, pf=0.0):
+        sn, tau = tm.plane_stress(S, self.strikes, self.dips, pf)
+        return np.max(tau / sn)
+
+    def test_ts_max_matches_grid(self):
+        rng = np.random.default_rng(3)
+        for S in (np.diag([-1.0, -2.0, -3.0]), np.diag([-10.0, -4.0, -2.0])):
+            R = tm.rot_tensor(tm.rot_tensor(S, rng.uniform(0, 90), 0), 30.0, 2)
+            self.assertAlmostEqual(tm.mohr_ts_max(R), self.brute_max(R), places=3)
+
+    def test_ts_max_analytic(self):
+        ts = tm.mohr_ts_max(np.diag([-1.0, -2.0, -3.0]))
+        self.assertAlmostEqual(ts, 1.0 / np.sqrt(3.0), places=12)
+
+    def test_ts_max_with_pore_pressure(self):
+        S = np.diag([-1.0, -2.0, -3.0])
+        self.assertAlmostEqual(
+            tm.mohr_ts_max(S, pf=0.5), self.brute_max(S, pf=0.5), places=3
+        )
+        self.assertEqual(tm.mohr_ts_max(S, pf=1.0), np.inf)
+
+    def test_slip_peak_not_saturated(self):
+        ts = tm.slip_tendency(np.diag([-1.0, -2.0, -3.0]), self.strikes, self.dips)
+        self.assertGreater(np.max(ts), 0.999)
+        self.assertLess(np.mean(ts > 0.999), 0.01)
+
+    def test_slip_tensile_planes_nan(self):
+        S = np.diag([-1.0, -2.0, -3.0])
+        ts = tm.slip_tendency(S, self.strikes, self.dips, pf=1.5)
+        self.assertTrue(np.all(np.isnan(ts)))
+        ts = tm.slip_tendency(S, 0.0, 90.0, pf=0.0)
+        self.assertFalse(np.isnan(ts))
+
+    def test_dilation_principal_planes(self):
+        S = np.diag([-3.0, -2.0, -0.5])
+        self.assertAlmostEqual(tm.dilation_tendency(S, 0.0, 90.0), 0.0, places=12)
+        self.assertAlmostEqual(tm.dilation_tendency(S, 90.0, 90.0), 0.4, places=12)
+        self.assertAlmostEqual(tm.dilation_tendency(S, 0.0, 0.0), 1.0, places=12)
+
+    def test_dilation_ignores_pore_pressure_shift(self):
+        S = np.diag([-3.0, -2.0, -0.5])
+        td1 = tm.dilation_tendency(S, self.strikes, self.dips)
+        td2 = tm.dilation_tendency(S - 0.3 * np.eye(3), self.strikes, self.dips)
+        np.testing.assert_allclose(td1, td2, atol=1e-12)
+
+
+class TestVerticalFaults(unittest.TestCase):
+
+    def test_scalar_and_array_normals_agree(self):
+        for s in (0.0, 45.0, 135.0, 180.0, 210.0, 315.0):
+            n1 = tr.plane_sphe2enu(s, 90.0)
+            n2 = tr.plane_sphe2enu([s], [90.0])[0]
+            np.testing.assert_allclose(n1, n2, atol=1e-12)
+
+    def test_normal_points_right_of_strike(self):
+        for s in (0.0, 135.0, 210.0, 315.0):
+            n = tr.plane_sphe2enu(s, 90.0)
+            right = tr.line_sphe2enu(0.0, s + 90.0)
+            self.assertAlmostEqual(np.dot(n, right), 1.0, places=12)
+
+    def test_kostrov_same_plane_both_strikes(self):
+        for rake in (0.0, 180.0):
+            K1 = tm.kostrov_tensor([315.0], [90.0], [rake])
+            K2 = tm.kostrov_tensor([135.0], [90.0], [rake])
+            np.testing.assert_allclose(K1, K2, atol=1e-12)
+
+    def test_resolved_rake_strike_slip(self):
+        S = np.diag([-1.0, -3.0, -2.0])
+        rakes = tm.resolved_rake(S, [30.0, 210.0, 330.0, 150.0], [90.0] * 4)
+        np.testing.assert_allclose(np.cos(np.deg2rad(rakes)), [1, 1, -1, -1], atol=1e-9)
+
+    def test_resolved_rake_andersonian(self):
+        rev = tm.resolved_rake(np.diag([-3.0, -2.0, -1.0]), [0.0, 180.0], [45.0, 45.0])
+        nor = tm.resolved_rake(np.diag([-1.0, -2.0, -3.0]), [0.0, 180.0], [45.0, 45.0])
+        np.testing.assert_allclose(rev, [90.0, 90.0], atol=1e-9)
+        np.testing.assert_allclose(nor, [-90.0, -90.0], atol=1e-9)
+
+
+class TestRakeLines(unittest.TestCase):
+
+    def test_line_matches_slip_axis(self):
+        rng = np.random.default_rng(5)
+        for _ in range(200):
+            s, d, r = rng.uniform(0, 360), rng.uniform(1, 89), rng.uniform(-179, 179)
+            v = tr.slip_rake2enu(s, d, r)
+            p, a = tr.line_rake2sphe(s, d, r % 180.0)
+            dot = abs(np.dot(v, tr.line_sphe2enu(p, a)))
+            self.assertAlmostEqual(dot, 1.0, places=9)
+            self.assertAlmostEqual(tr.line_enu2rake(v, s, d), r % 180.0, places=6)
+            self.assertAlmostEqual(tr.line_enu2rake(-v, s, d), r % 180.0, places=6)
