@@ -14,6 +14,7 @@ pytest tests/test_tutorials.py -v -k "1_probing"   # run one tutorial only
 
 import re
 import pytest
+import yaml
 from pathlib import Path
 
 from fem2geo.runner import run
@@ -51,4 +52,22 @@ _CONFIGS = list(_discover_configs())
 @pytest.mark.parametrize("name,config_path", _CONFIGS, ids=[c[0] for c in _CONFIGS])
 def test_tutorial(name, config_path, tmp_path):
     """Run a single tutorial config and verify it completes without error."""
+    missing = [p for p in _inputs(yaml.safe_load(config_path.read_text()))
+               if not (config_path.parent / p).exists()]
+    if missing:
+        pytest.skip(f"input data not in the repository: {missing}")
     run(config_path, output_dir=tmp_path)
+
+
+_SUFFIXES = (".vtu", ".vtk", ".vtp", ".csv", ".tif", ".tiff", ".zip")
+
+
+def _inputs(cfg):
+    """Collect input file paths referenced anywhere in a config."""
+    if isinstance(cfg, dict):
+        return [p for k, v in cfg.items() if k != "output" for p in _inputs(v)]
+    if isinstance(cfg, list):
+        return [p for v in cfg for p in _inputs(v)]
+    if isinstance(cfg, str) and cfg.lower().endswith(_SUFFIXES):
+        return [cfg]
+    return []
