@@ -10,7 +10,7 @@ Theory
 Let :math:`\Omega_t \subset R^3` be the spatial domain at time :math:`t`.
 The mechanical problem in the quasi-static regime consists in finding the velocity field :math:`\dot u(t,x)` and the stress field :math:`\sigma(t,x)` solutions of:
 
-        :math:`\mathbf{\sigma} + \rho\mathbf{g} = 0 \in \mathbf{\Omega}_t`,
+        :math:`\nabla \cdot \mathbf{\sigma} + \rho\mathbf{g} = 0 \in \mathbf{\Omega}_t`,
 
         :math:`\frac{D\mathbf{\sigma}}{Dt}= \mathcal{M}(\mathbf{\sigma} (t),\mathbf{d},\dots )`  \in :math:`\mathbf{\Omega}_t`,
 
@@ -57,7 +57,7 @@ where :math:`\gamma_0` is the initial fluidity, the inverse of a non-linear visc
 
 
 1.3 Numerical implementation with ADELI
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
 ADELI  (Hassani et al., 1997,Chery et al., 2001) is a 3D Finite Element algorithm developed to solve the differential equations of quasi-static equilibrium and mass conservation using a time-explicit dynamic Relaxation Method (Cundall & Board, 1988). This method is well known for being able to track the onset and the development of localized elasto-plastic deformation. ADELI has been widely used to simulate a variety of tectono-volcanic and geodynamic settings (e.g., Cerpa et al, 2015, Gerbault et al., 2018, Ruz-Ginouves et al., 2021, Novoa et al. 2019, 2022).
@@ -66,20 +66,17 @@ The three-dimensional space is discretized with tetrahedra, forming an unstructu
 
 More details regarding the equations and method can be found in eg. Chery et al.  (2001) or Cerpa et al. (2015).
 
-1.4 Other mechanical approaches: eg. FENICS (Felipe)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Saez et al. (2023)  addressed the first-order, time-dependent control that an active strike-slip crustal fault can exert on a nearby geothermal reservoir, by implementing a poro-elasto-plastic Finite Element Method (FEM) based on the Python opensource library FEniCS (Alaes et al., 2015).
+1.4 Other mechanical approaches: FEniCS
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Saez et al. (2023)  addressed the first-order, time-dependent control that an active strike-slip crustal fault can exert on a nearby geothermal reservoir, by implementing a poro-elasto-plastic Finite Element Method (FEM) based on the Python opensource library FEniCS (Alnaes et al., 2015).
 
 A fully-coupled poro-elasto-plastic formulation is implemented, considering solid and fluid as a continuum that satisfies the two main equations of mass balance and Darcy flow, which are solved for solid displacement :math:`\mathbf{u}` and fluid pressure :math:`{p}`.
 
 More details can be found in Saez et al. (2023).
 
 
-2. Geological framework (José)
-------------------------------
-
-3. Slip and Dilation Tendencies (Cécile)
-----------------------------------------
+2. Slip and Dilation Tendencies
+-------------------------------
 
 Slip and Dilation Tendency analyses are used to assess the potential for fault reactivation, slip, or fluid flow in rock masses. It is used in geothermal energy, hydrocarbon extraction, CO₂ sequestration, and mining to evaluate the stability of faults and fractures under stress changes (e.g. Barton & Zoback, 1994; Ritz and Taboada, 1993; Morris et al., 1996;  Zoback, 2007; Jolie et al., 2015).
 This method is often visualized using stereonets (stereoplots), which are projections of geological data (like fault orientations) onto a 2D plane for analysis.
@@ -87,7 +84,7 @@ This method is often visualized using stereonets (stereoplots), which are projec
 In Fem2Geo we inform slip and dilation tendencies obtained out of the resulting stress orientations produced element wise throughout the modeled domain, in the aim to compare them with available "real" data sets.
 
 
-3.1 Definitions
+2.1 Definitions
 ^^^^^^^^^^^^^^^
 
 All indices use the effective stresses :math:`\sigma_i' = \sigma_i - p_f`, taken compression positive, with :math:`\sigma_1' \geq \sigma_2' \geq \sigma_3'` and :math:`p_f` the pore fluid pressure. :math:`\sigma_n'` and :math:`\tau` are the effective normal stress and the shear stress magnitude resolved on a plane. In fem2geo the stress is the volume-averaged tensor of a site.
@@ -141,7 +138,7 @@ All indices use the effective stresses :math:`\sigma_i' = \sigma_i - p_f`, taken
    :alt: Examples of Slip and dilation tendency analyses, from Jolie et al., 2015.
 
 
-3.2 Combined slip and dilation tendencies and other stress ratio representations
+2.2 Combined slip and dilation tendencies and other stress ratio representations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Ferrill et al. (2020) interpret slip and dilation tendencies jointly in a :math:`T_d` v. :math:`T_s` cross-plot, where the failure or reactivation mode of a surface varies predictably: tensile and hybrid failure at high :math:`T_d`, shear failure at high :math:`T_s` and moderate to high :math:`T_d`, and compactive shear or compactive failure at low :math:`T_d`. The tendency job writes this cross-plot with ``plot.crossplot: true``.
@@ -152,16 +149,38 @@ Ferrill et al. (2020) interpret slip and dilation tendencies jointly in a :math:
    :alt: Stress ratios for distinct tectonic contexts, modified from Ritz et al., 1993.
    :align: center
 
-3. Krostov representations
---------------------------
+3. Kostrov tensor and focal mechanism diagrams
+----------------------------------------------
 
-4. Other probabilistic analyses tools
--------------------------------------
+A population of faults with known slip is summarized by a Kostrov (1974) tensor. In
+``fem2geo`` each fault, with unit normal :math:`\mathbf{n}` pointing to the hanging wall and
+unit slip :math:`\mathbf{s}` of the hanging wall, contributes the symmetric dyad
+
+.. math::
+
+   \mathbf{K} = \sum_k \tfrac{1}{2}\left(\mathbf{s}_k \otimes \mathbf{n}_k
+   + \mathbf{n}_k \otimes \mathbf{s}_k\right),
+
+with every fault at unit weight. The eigenvectors of :math:`\mathbf{K}` are the bulk shortening,
+intermediate and extension axes of the population, which the ``kostrov`` job compares with the
+principal axes of a model tensor.
+
+The same dyad defines the P, T and B axes of a single double couple,
+:math:`P = (\mathbf{n} - \mathbf{s})/\sqrt{2}`, :math:`T = (\mathbf{n} + \mathbf{s})/\sqrt{2}`
+and :math:`B = \mathbf{n} \times \mathbf{s}`. The plunges of the three axes place a mechanism
+on a ternary diagram with normal, reverse and strike-slip end members at the corners, either
+with the gnomonic projection of Frohlich (1992) or the equal-area projection of Kaverina et al.
+(1996). The ``ternary`` job draws catalogs on these diagrams, with the class regions of the FMC
+classification (Alvarez-Gomez, 2019), and places the averaged tensor of a model site on the same
+diagram by taking P, B and T along its most compressive, intermediate and least compressive
+principal directions.
 
 References
 ----------
 
 Alnaes, M., Blechta, J., Hake, J., Johansson, A., Kehlet, B., Logg, A., ... & Wells, G. N. (2015). The FEniCS project version 1.5. Archive of numerical software, 3(100).
+
+Alvarez-Gomez, J. A. (2019). FMC—Earthquake focal mechanisms data management, cluster and classification. SoftwareX, 9, 299-307. https://doi.org/10.1016/j.softx.2019.03.008.
 
 Barton, C. A., & Zoback, M. D. (1994). Stress perturbations associated with active faults penetrated by boreholes: Possible evidence for near‐complete stress drop and a new technique for stress magnitude measurement. Journal of Geophysical Research: Solid Earth, 99(B5), 9373-9390. https://doi.org/10.1029/93JB03359.
 
@@ -187,6 +206,10 @@ Hassani, R., D. Jongmands, and J. Chery, 1997: Study of plate deformation and st
 Jolie, E., Moeck, I., & Faulds, J. E. (2015). Quantitative structural–geological exploration of fault-controlled geothermal systems—a case study from the Basin-and-Range Province, Nevada (USA). Geothermics, 54, 54-67. https://doi.org/10.1016/j.geothermics.2014.10.003.
 
 Jolie, E., Klinkmueller, M., Moeck, I., & Bruhn, D. (2016). Linking gas fluxes at Earth's surface with fracture zones in an active geothermal field. Geology, 44(3), 187-190. https://doi.org/10.1130/G37412.1.
+
+Kaverina, A. N., Lander, A. V., & Prozorov, A. G. (1996). Global creepex distribution and its relation to earthquake-source geometry and tectonic origin. Geophysical Journal International, 125(1), 249-265.
+
+Kostrov, B. V. (1974). Seismic moment and energy of earthquakes, and seismic flow of rock. Izvestiya, Academy of Sciences, USSR, Physics of the Solid Earth, 1, 23-40.
 
 Moeck, I., Kwiatek, G., & Zimmermann, G. (2009). Slip tendency analysis, fault reactivation potential and induced seismicity in a deep geothermal reservoir. Journal of Structural Geology, 31(10), 1174-1182. https://doi.org/10.1016/j.jsg.2009.06.012.
 

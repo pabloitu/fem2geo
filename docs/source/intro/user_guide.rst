@@ -250,9 +250,21 @@ The analysis to run. One of:
 schema
 ^^^^^^
 
-Maps solver-specific array names to canonical names. Pick a built-in:
+Maps solver-specific array names to canonical names. It can be the name of a built-in
+schema, a path to a schema YAML file, or a schema written inline in the config (see
+:ref:`schemas`). The built-in schemas cover the output layouts of the ADELI code found so far:
 
-# TODO: well-define latest adeli schema.
+- ``adeli``: legacy VTK output, stress as six components ``Stress_xx(MPa)`` ...
+  ``Stress_zx(MPa)`` and deviatoric principal values and directions
+  (``DevStress_1(MPa)``, ``dir_DevStress_1``).
+- ``adeli2``: VTU output in Pa, packed tensors ``stresses_(Pa)``, ``strains_(-)``,
+  ``strain_rates_(1/s)`` and deviatoric principals ``devsigma1_(Pa)``.
+- ``adeli3``: VTU output in MPa, packed ``stresses_(MPa)``, deviatoric principals
+  ``DevStress1_(MPa)`` and ``Mean_stress_(MPa)``.
+
+Arrays that a schema lists but a file lacks are reported in the log and skipped, so a schema
+can be used on files that hold only part of its fields. For any other solver, a user schema
+maps its array names, as in the :ref:`custom_schema` tutorial.
 
 
 model

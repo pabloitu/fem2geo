@@ -6,7 +6,7 @@ Tendency Plots
 The ``tendency`` job evaluates a resolved-stress index for every plane orientation, using the
 volume-averaged stress of a site, and draws it on a stereonet of poles. Measured faults or
 fractures can be drawn on top. The definitions and their interpretation are in
-:doc:`../intro/theory` (section 3). In short, with effective stresses taken compression positive:
+:doc:`../intro/theory` (section 2). In short, with effective stresses taken compression positive:
 
 - ``slip``: slip tendency :math:`T_s = \tau / \sigma_n'` (Morris et al., 1996). Planes with
   :math:`T_s \geq \mu` are critically stressed. ``normalize: true`` gives

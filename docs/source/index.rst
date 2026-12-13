@@ -90,7 +90,13 @@ of interest, project data into the model space, compute geomechanical quantities
 multiple comparisons with geological observations.
 
 
-**EXAMPLE FIGURE HERE (MODEL + PROBE + STEREOPLOT)**
+.. figure:: _static/overview.png
+   :alt: Model section with a site and the principal stress directions at the site
+   :width: 100%
+   :align: center
+
+   A site (cyan) extracted from an ADELI reverse-fault model, and the principal stress
+   directions of its cells (grey) and of their volume-weighted average (red).
 
 Main capabilities
 -----------------
@@ -147,6 +153,7 @@ Useful links
    tutorials/tendency
    tutorials/multi-sites
    tutorials/ternary
+   tutorials/custom-schema
    tutorials/projections
 
 
