@@ -87,24 +87,52 @@ This method is often visualized using stereonets (stereoplots), which are projec
 In Fem2Geo we inform slip and dilation tendencies obtained out of the resulting stress orientations produced element wise throughout the modeled domain, in the aim to compare them with available "real" data sets.
 
 
-2.1 Definitions
+3.1 Definitions
 ^^^^^^^^^^^^^^^
 
+All indices use the effective stresses :math:`\sigma_i' = \sigma_i - p_f`, taken compression positive, with :math:`\sigma_1' \geq \sigma_2' \geq \sigma_3'` and :math:`p_f` the pore fluid pressure. :math:`\sigma_n'` and :math:`\tau` are the effective normal stress and the shear stress magnitude resolved on a plane. In fem2geo the stress is the volume-averaged tensor of a site.
 
-* Slip Tendency (:math:`Ts`) is defined as the ratio of shear stress (:math:`\tau=\sigma_1 - \sigma_3`) to normal stress (:math:`\sigma_n`) acting on a fault plane:
+* **Slip tendency** (Morris et al., 1996; Moeck et al., 2009) is the ratio of resolved shear stress to effective normal stress:
 
-                  :math:`T_s = \frac{\tau}{\sigma_n}`.
+  .. math::
 
-A higher :math:`Ts` means the fault is closer to slipping (reactivation). Critical slip tendency (usually 0.6–0.8) indicates potential failure under Coulomb failure  (mode II) criteria.
+     T_s = \frac{\tau}{\sigma_n'}
 
-* Dilation Tendency (:math:`Td`) is defined as the ratio of the difference between maximum and intermediate principal stresses (:math:`\sigma₁ - \sigma₂`) to the normal stress (:math:`\sigma_n`) on a fault plane :
+  For a cohesionless surface, slip occurs when :math:`T_s` reaches the coefficient of static friction :math:`\mu`. Surfaces with :math:`T_s \geq \mu`, commonly :math:`\mu \approx 0.6`, are considered critically stressed (Ferrill et al., 2020). :math:`T_s` diverges as :math:`\sigma_n' \to 0` and is infinite for planes with non-compressive effective normal stress.
 
-                  :math:`T_d = \frac{σ_1−σ_2}{\sigma_n}`.
+  Morris et al. (1996) display :math:`T_s` as a fraction of its maximum over all orientations, :math:`T_s / T_{s,max}`. The maximum lies at the tangent from the origin to the outer Mohr circle,
 
-A higher :math:`Td` means the fault is more likely to dilate (open) under stress changes, hence is more permeable to fluids.
+  .. math::
 
-* Stereoplots (or stereonets) are used to visualize fault/fracture orientations and their slip/dilation tendencies under a given stress regime.
-Collected fault and fracture Data in the field or from logs can be represented as poles (normal vector), as points on a stereonet. For example, a fault of strike 120° and dip of 60° has its pole plotted at 30° (dip direction) and 30° (90° - dip). On the other hand the corresponding stress tensor principal components orientation can be plotted (:math:`σ₁, σ₂, σ₃`).
+     T_{s,max} = \frac{\sigma_1' - \sigma_3'}{2\sqrt{\sigma_1' \sigma_3'}},
+
+  which follows from the Mohr construction and is defined only when :math:`\sigma_3' > 0`. The normalized value ranks orientations within one stress state. It does not indicate how close a plane is to failure and cannot be compared between stress states or sites.
+
+* **Dilation tendency** (Ferrill et al., 1999) normalizes the effective normal stress by the differential stress:
+
+  .. math::
+
+     T_d = \frac{\sigma_1' - \sigma_n'}{\sigma_1' - \sigma_3'}
+
+  It ranges from 0 for planes normal to :math:`\sigma_1` to 1 for planes normal to :math:`\sigma_3`, and does not depend on pore pressure.
+
+* **Summarized slip and dilation tendency** (Jolie et al., 2016) is the sum of both indices:
+
+  .. math::
+
+     T_{SD} = T_s + T_d
+
+  It inherits the divergence of :math:`T_s` at low effective normal stress.
+
+* **Pressure to slip** is the pore pressure increase that brings a cohesionless plane to the Coulomb condition :math:`\tau = \mu \sigma_n'`:
+
+  .. math::
+
+     \Delta p = \sigma_n' - \frac{\tau}{\mu}
+
+  It follows from the Coulomb criterion rather than from a tendency definition, stays finite for all orientations, and is expressed in stress units. Negative values mark planes beyond frictional failure. Moeck et al. (2009) express the reactivation of a geothermal reservoir in terms of this additional pore pressure.
+
+* **Stereoplots** show each index for all plane orientations as poles on a lower-hemisphere equal-area stereonet, together with the principal stress axes (:math:`\sigma_1, \sigma_2, \sigma_3`) and the poles of measured faults or fractures.
 
 .. image:: ../../figures_muriel/Jolie2015_sliptendency.jpg
    :height: 300px
@@ -113,8 +141,11 @@ Collected fault and fracture Data in the field or from logs can be represented a
    :alt: Examples of Slip and dilation tendency analyses, from Jolie et al., 2015.
 
 
-2.2 Combined slip and dilation tendencies and other stress ratio representations
-^^^^^^^^^^^^^^^^^^
+3.2 Combined slip and dilation tendencies and other stress ratio representations
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Ferrill et al. (2020) interpret slip and dilation tendencies jointly in a :math:`T_d` v. :math:`T_s` cross-plot, where the failure or reactivation mode of a surface varies predictably: tensile and hybrid failure at high :math:`T_d`, shear failure at high :math:`T_s` and moderate to high :math:`T_d`, and compactive shear or compactive failure at low :math:`T_d`. The tendency job writes this cross-plot with ``plot.crossplot: true``.
+
 
 .. image:: ../../figures_muriel/stressratios_figsGabi.jpg
    :height: 300px
@@ -140,6 +171,10 @@ Chery, J., M. D. Zoback, and R. Hassani, 2001: An integrated mechanical model of
 
 Cundall, P., and M. Board, 1988: A microcomputer program for modeling large-strain plasticity problems. Prepared for the 6th International Congress on Numerical Methods in Geomechanics, 1988.
 
+Ferrill, D. A., Winterle, J., Wittmeyer, G., Sims, D., Colton, S., Armstrong, A., & Morris, A. P. (1999). Stressed rock strains groundwater at Yucca Mountain, Nevada. GSA Today, 9(5), 1-8.
+
+Ferrill, D. A., Smart, K. J., & Morris, A. P. (2020). Fault failure modes, deformation mechanisms, dilation tendency, slip tendency, and conduits v. seals. Geological Society, London, Special Publications, 496, 75-98. https://doi.org/10.1144/SP496-2019-7.
+
 Gerbault, M., R. Hassani, C. Novoa Lizama, and A. Souche, 2018: Three-Dimensional Failure Patterns Around an Inflating Magmatic Chamber. Geochemistry, Geophysics, Geosystems, 19 (3),654, 749–771, doi:10.1002/2017GC007174.
 
 Geuzaine, C., and J.-F. Remacle, 2009: Gmsh: A 3-d finite element mesh generator with built-in pre- and post-processing facilities. International Journal for Numerical Methods in Engineering,79 (11), 1309–1331, doi:https://doi.org/10.1002/nme.2579.
@@ -148,6 +183,10 @@ Geuzaine, C., and J.-F. Remacle, 2009: Gmsh: A 3-d finite element mesh generator
 Hassani, R., D. Jongmands, and J. Chery, 1997: Study of plate deformation and stress in subduction processes using two-dimensional numerical modes. J. Geophys. Res., 102.
 
 Jolie, E., Moeck, I., & Faulds, J. E. (2015). Quantitative structural–geological exploration of fault-controlled geothermal systems—a case study from the Basin-and-Range Province, Nevada (USA). Geothermics, 54, 54-67. https://doi.org/10.1016/j.geothermics.2014.10.003.
+
+Jolie, E., Klinkmueller, M., Moeck, I., & Bruhn, D. (2016). Linking gas fluxes at Earth's surface with fracture zones in an active geothermal field. Geology, 44(3), 187-190. https://doi.org/10.1130/G37412.1.
+
+Moeck, I., Kwiatek, G., & Zimmermann, G. (2009). Slip tendency analysis, fault reactivation potential and induced seismicity in a deep geothermal reservoir. Journal of Structural Geology, 31(10), 1174-1182. https://doi.org/10.1016/j.jsg.2009.06.012.
 
 Morris, A., Ferrill, D. A., Henderson, D. B. (1996). Slip-tendency analysis and fault reactivation. Geology, 24(3), 275-278. DOI: 10.1130/0091-7613(1996)024<0275:STAAFR>2.3.CO;2
 
