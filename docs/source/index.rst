@@ -146,6 +146,7 @@ Useful links
    tutorials/kostrov
    tutorials/tendency
    tutorials/multi-sites
+   tutorials/ternary
    tutorials/projections
 
 
