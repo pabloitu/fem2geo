@@ -92,7 +92,9 @@ def parse_common(cfg, job_dir):
     which = cfg.get("tensor", "stress")
 
     return {
-        "schema": ModelSchema.load(cfg.get("schema", "adeli"), job_dir),
+        "schema": ModelSchema.load(
+            cfg.get("schema", "adeli"), job_dir, lithostatic=cfg.get("lithostatic")
+        ),
         "model_path": (job_dir / cfg["model"]).resolve(),
         "job_dir": job_dir,
         "which": which,

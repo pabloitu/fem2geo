@@ -1,6 +1,6 @@
 import yaml
 from pathlib import Path
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 __all__ = ["ScalarEntry", "TensorEntry", "ModelSchema"]
@@ -61,10 +61,14 @@ class ModelSchema:
         Scalar and vector field mappings.
     tensors : dict[str, TensorEntry]
         Symmetric tensor mappings, keyed by canonical name.
+    lithostatic : dict, optional
+        Reference stress added to the solver stress, for outputs that hold only the
+        tectonic perturbation. See :meth:`fem2geo.model.Model.lithostatic`.
     """
     name:    str
     fields:  dict[str, ScalarEntry]
     tensors: dict[str, TensorEntry] = field(default_factory=dict)
+    lithostatic: Optional[dict] = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "ModelSchema":
@@ -93,7 +97,12 @@ class ModelSchema:
                 components=spec.get("components"),
             )
 
-        return cls(name=d.get("solver", "custom"), fields=fields, tensors=tensors)
+        return cls(
+            name=d.get("solver", "custom"),
+            fields=fields,
+            tensors=tensors,
+            lithostatic=d.get("lithostatic"),
+        )
 
     @classmethod
     def from_yaml(cls, path) -> "ModelSchema":
@@ -139,7 +148,7 @@ class ModelSchema:
         return cls.from_yaml(p)
 
     @classmethod
-    def load(cls, arg, base_dir=None) -> "ModelSchema":
+    def load(cls, arg, base_dir=None, lithostatic=None) -> "ModelSchema":
         """
         Load a schema from a built-in name, a file path, an inline
         dict, or pass through an existing instance.
@@ -159,26 +168,30 @@ class ModelSchema:
         base_dir : str or Path, optional
             Directory used to resolve relative paths. Usually the
             directory of the config file that referenced the schema.
+        lithostatic : dict, optional
+            Reference stress options. Overrides the schema's own block.
 
         Returns
         -------
         ModelSchema
         """
         if isinstance(arg, cls):
-            return arg
+            schema = arg if lithostatic is None else replace(arg)
+        elif isinstance(arg, dict):
+            schema = cls.from_dict(arg)
+        else:
+            s = str(arg)
+            looks_like_path = (
+                s.endswith(".yaml") or s.endswith(".yml") or "/" in s or "\\" in s
+            )
+            if looks_like_path:
+                p = Path(s)
+                if not p.is_absolute() and base_dir is not None:
+                    p = Path(base_dir) / p
+                schema = cls.from_yaml(p.resolve())
+            else:
+                schema = cls.builtin(s)
 
-        if isinstance(arg, dict):
-            return cls.from_dict(arg)
-
-        s = str(arg)
-        looks_like_path = (
-            s.endswith(".yaml") or s.endswith(".yml")
-            or "/" in s or "\\" in s
-        )
-        if looks_like_path:
-            p = Path(s)
-            if not p.is_absolute() and base_dir is not None:
-                p = Path(base_dir) / p
-            return cls.from_yaml(p.resolve())
-
-        return cls.builtin(s)
+        if lithostatic is not None:
+            schema.lithostatic = lithostatic
+        return schema

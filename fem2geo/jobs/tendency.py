@@ -29,6 +29,12 @@ variant: slip                       # slip | dilation | summarized | pressure_to
 pore_pressure: 0.0                  # positive, in stress units
 friction: 0.6                       # pressure_to_slip, and the cross-plot reference
 normalize: false                    # slip only: Ts / Ts_max
+lithostatic:                        # optional, for outputs without lithostatic load
+  density: 2700                     # kg/m3, sigma_zz = -rho g depth
+  k0: 1.0                           # horizontal / vertical reference stress ratio
+  z_surface: 0.0                    # model length units
+  length_unit: m                    # m | km
+  stress_unit: MPa                  # Pa | kPa | MPa
 
 model: path/to/model.vtu            # relative to this config file
 
@@ -152,7 +158,9 @@ def parse_common(cfg, job_dir):
         cbar["cmap"] = "RdBu"
 
     return {
-        "schema": ModelSchema.load(cfg.get("schema", "adeli"), job_dir),
+        "schema": ModelSchema.load(
+            cfg.get("schema", "adeli"), job_dir, lithostatic=cfg.get("lithostatic")
+        ),
         "model_path": (job_dir / cfg["model"]).resolve(),
         "job_dir": job_dir,
         "variant": variant,
@@ -230,6 +238,12 @@ def compute(ax, model, site, params, cbar=True):
     cs, cd = grid_centers(ms, md)
     vals = field(avg_stress, cs.ravel(), cd.ravel(), params).reshape(cs.shape)
 
+    s3 = -np.linalg.eigvalsh(avg_stress)[2] - params["pf"]
+    if s3 <= 0:
+        log.warning(
+            f"  least compressive effective stress is {s3:.3g} (not compressive). "
+            "If the model holds only the tectonic perturbation, set 'lithostatic'."
+        )
     n_inf = np.isinf(vals).sum()
     if n_inf:
         log.warning(

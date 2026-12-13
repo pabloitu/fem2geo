@@ -442,3 +442,29 @@ class TestFromFilePathDispatch(unittest.TestCase):
         mock.assert_not_called()
 if __name__ == "__main__":
     unittest.main()
+
+class TestLithostatic(unittest.TestCase):
+
+    def test_no_block_keeps_solver_stress(self):
+        m = Model(_grid(_COMP_DATA), _SCHEMA_COMP)
+        self.assertIsNone(m.lithostatic())
+        np.testing.assert_allclose(m.stress, m.solver_stress)
+
+    def test_reference_added(self):
+        opts = {"density": 2000.0, "g": 10.0, "k0": 0.5, "length_unit": "km"}
+        schema = ModelSchema.load(_SCHEMA_COMP, lithostatic=opts)
+        self.assertIsNone(_SCHEMA_COMP.lithostatic)
+        m = Model(_grid(_COMP_DATA), schema)
+        d = m.stress - m.solver_stress
+        sv = -2000.0 * 10.0 * np.array([1, 1, 2, 2]) * 1e3 / 1e6
+        np.testing.assert_allclose(d[:, 2, 2], sv)
+        np.testing.assert_allclose(d[:, 0, 0], 0.5 * sv)
+        np.testing.assert_allclose(d[:, 0, 1], 0.0)
+
+    def test_above_surface_clipped(self):
+        pts = np.array([[0, 0, 1], [1, 0, 1], [1, 1, -1], [0, 1, -1]], dtype=float)
+        schema = ModelSchema.load(_SCHEMA_COMP, lithostatic={"stress_unit": "Pa"})
+        m = Model(_grid(_COMP_DATA, points=pts), schema)
+        d = m.stress - m.solver_stress
+        np.testing.assert_allclose(d[:2, 2, 2], 0.0)
+        np.testing.assert_allclose(d[2:, 2, 2], -2700.0 * 9.81)

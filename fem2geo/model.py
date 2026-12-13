@@ -208,9 +208,9 @@ class Model:
     # stress
 
     @cached_property
-    def stress(self) -> np.ndarray:
+    def solver_stress(self) -> np.ndarray:
         """
-        Full stress tensor :math:`\\sigma_{ij}`, shape (N, 3, 3).
+        Stress tensor as stored by the solver, shape (N, 3, 3).
 
         Assembled from the schema tensor if available. Otherwise, reconstructed from
         principal values and directions.
@@ -240,6 +240,58 @@ class Model:
             log.warning("No mean_stress: reconstructed stress is deviatoric.")
             return s
         return s + self.mean_stress[:, None, None] * np.eye(3)
+
+    @cached_property
+    def stress(self) -> np.ndarray:
+        """
+        Full stress tensor :math:`\\sigma_{ij}`, shape (N, 3, 3).
+
+        The solver stress plus the lithostatic reference stress when the schema
+        defines one (see :meth:`lithostatic`).
+        """
+        ref = self.lithostatic()
+        if ref is None:
+            return self.solver_stress
+        return self.solver_stress + ref
+
+    def lithostatic(self):
+        r"""
+        Lithostatic reference stress from the schema's ``lithostatic`` block.
+
+        For outputs that hold only the tectonic perturbation (e.g. BEM models), a
+        reference state is added to the stress:
+
+        .. math::
+
+           \sigma_{zz} = -\rho g d, \qquad
+           \sigma_{xx} = \sigma_{yy} = k_0 \sigma_{zz}
+
+        with depth :math:`d = z_{surface} - z`, clipped at zero, compression negative.
+
+        Block keys: ``density`` (kg/m3, default 2700), ``g`` (9.81), ``k0`` (1.0),
+        ``z_surface`` (0.0, model length units), ``length_unit`` (``m`` or ``km``,
+        default ``m``) and ``stress_unit`` (``Pa``, ``kPa`` or ``MPa``, default
+        ``MPa``).
+
+        Returns
+        -------
+        numpy.ndarray, shape (N, 3, 3), or None
+            None if the schema has no ``lithostatic`` block.
+        """
+        opts = self.schema.lithostatic
+        if not opts:
+            return None
+        lscale = {"m": 1.0, "km": 1e3}[opts.get("length_unit", "m")]
+        sscale = {"Pa": 1.0, "kPa": 1e3, "MPa": 1e6}[opts.get("stress_unit", "MPa")]
+        n = len(self.solver_stress)
+        z = self.cell_centers[:, 2] if n == self.n_cells else self.points[:, 2]
+        d = np.clip(opts.get("z_surface", 0.0) - z, 0.0, None) * lscale
+        sv = -opts.get("density", 2700.0) * opts.get("g", 9.81) * d / sscale
+        k0 = opts.get("k0", 1.0)
+        out = np.zeros((n, 3, 3))
+        out[:, 0, 0] = out[:, 1, 1] = k0 * sv
+        out[:, 2, 2] = sv
+        return out
 
     @cached_property
     def stress_dev(self) -> np.ndarray:
