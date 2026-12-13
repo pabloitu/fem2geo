@@ -147,10 +147,17 @@ class TestPrincipalDirections(unittest.TestCase):
         m = Model(_grid({**_COMP_DATA, "dir_s2": s2}), _SCHEMA_COMP)
         np.testing.assert_allclose(m.dir_s2, s2)
 
-    def test_deviatoric_trace_zero(self):
+    def test_vals_match_eigenvalues(self):
         m = self.m
-        np.testing.assert_allclose(
-            m.val_s1 + m.val_s2 + m.val_s3, 0, atol=1e-10)
+        vals = np.column_stack([m.val_s1, m.val_s2, m.val_s3])
+        np.testing.assert_allclose(vals, np.linalg.eigvalsh(m.stress), atol=1e-12)
+
+    def test_dirs_match_eigenvectors(self):
+        m = self.m
+        _, vecs = np.linalg.eigh(m.stress)
+        for d, i in ((m.dir_s1, 0), (m.dir_s3, 2)):
+            dots = np.abs(np.einsum("ij,ij->i", d, vecs[:, :, i]))
+            np.testing.assert_allclose(dots, 1, atol=1e-10)
 
 
 class TestEigen(unittest.TestCase):

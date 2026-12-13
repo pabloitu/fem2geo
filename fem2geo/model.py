@@ -232,7 +232,14 @@ class Model:
         log.warning("Reconstructing stress tensor from principals.")
         vals = np.column_stack([self.val_s1, self.val_s2, self.val_s3])
         dirs = np.stack([self.dir_s1, self.dir_s2, self.dir_s3], axis=-1)
-        return tensor.reconstruct_from_principals(vals, dirs)
+        s = tensor.reconstruct_from_principals(vals, dirs)
+        dev = np.all(np.abs(vals.sum(axis=1)) <= 1e-9 * np.abs(vals).max(axis=1))
+        if not dev:
+            return s
+        if "mean_stress" not in self.grid.array_names:
+            log.warning("No mean_stress: reconstructed stress is deviatoric.")
+            return s
+        return s + self.mean_stress[:, None, None] * np.eye(3)
 
     @cached_property
     def stress_dev(self) -> np.ndarray:
@@ -276,6 +283,7 @@ class Model:
             return np.zeros((self.n_cells, 3, 3))
 
         dev = np.column_stack([self.val_s1, self.val_s2, self.val_s3])
+        dev = dev - dev.mean(axis=1, keepdims=True)
         j2 = np.sqrt(0.5 * np.sum(dev**2, axis=1, keepdims=True))
         j2 = np.where(j2 < 1e-30, 1.0, j2)
         shape = dev / j2
@@ -313,7 +321,7 @@ class Model:
         if "dir_s1" in self.grid.array_names:
             return self.get("dir_s1")
         else:
-            return self.eigenvectors("stress")[:, :, 2]
+            return self.eigenvectors("stress")[:, :, 0]
 
     @cached_property
     def dir_s2(self) -> np.ndarray:
@@ -335,7 +343,7 @@ class Model:
         if "dir_s3" in self.grid.array_names:
             return self.get("dir_s3")
         else:
-            return self.eigenvectors("stress")[:, :, 0]
+            return self.eigenvectors("stress")[:, :, 2]
 
     # eigendecomposition
 
@@ -392,12 +400,15 @@ class Model:
         """
         Intermediate principal stress :math:`\\sigma_2`, shape (N,).
 
-        Loaded from the grid if available, otherwise computed as
-        ``-(val_s1 + val_s3)`` (deviatoric trace-free condition).
+        Loaded from the grid if available. If only ``val_s1`` and ``val_s3`` are
+        stored, they are taken as deviatoric and ``-(val_s1 + val_s3)`` is
+        returned. Otherwise, the middle eigenvalue of the stress tensor.
         """
         if "val_s2" in self.grid.array_names:
             return self.get("val_s2")
-        return -(self.val_s1 + self.val_s3)
+        if "val_s1" in self.grid.array_names and "val_s3" in self.grid.array_names:
+            return -(self.val_s1 + self.val_s3)
+        return self.eigenvalues("stress")[:, 1]
 
     @cached_property
     def val_s3(self) -> np.ndarray:
