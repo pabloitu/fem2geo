@@ -14,9 +14,10 @@ Meshes are assumed to be ENU (Z positive up) with XY and Z in the same unit.
 ``src.z_units`` and ``src.z_positive`` are therefore ignored for mesh inputs and may
 be omitted.
 
-An intermediate azimuthal equidistant projection centered on the anchor is used
-automatically; the user does not specify it. The anchor always lands at (0,
-0) in that projection.
+With ``dst.anchor``, an intermediate azimuthal equidistant projection centered on
+the anchor is used automatically and the anchor lands at ``anchor.model``. Without
+an anchor, the data are written in the projected CRS ``dst.crs`` (e.g. a UTM zone),
+for models built directly in real-world coordinates.
 
 An optional ``src.bbox`` filter in lon/lat/depth_km is applied before projection,
 regardless of the source CRS.
@@ -48,7 +49,8 @@ src:
 
 dst:
   units: km                       # m | km, applies to XY and Z
-  anchor:
+  crs: epsg:32719                 # only without anchor: projected output CRS
+  anchor:                         # optional
     data:                         # where the anchor sits in the input data
       lon: -71.07                 # or: x: 283554.3 (in src.crs / src.xy_units)
       lat: -20.09                 # or: y: 7777215.8
@@ -131,36 +133,44 @@ def run(cfg, job_dir):
 
     # dst
     dst = cfg.get("dst", {})
-    require(dst, "dst", "units", "anchor")
-    anchor = dst["anchor"]
-    require(anchor, "dst.anchor", "data", "model")
-    require(anchor["data"], "dst.anchor.data", "depth_km")
-    model = anchor["model"]
-    if len(model) != 3:
-        raise ValueError("dst.anchor.model must be [x, y, z].")
-
-    lon0, lat0 = parse_anchor_data(anchor["data"], src)
-    depth_km = float(anchor["data"]["depth_km"])
-    rotation_deg = anchor.get("rotation_deg", 0.0) or None
-
-    # projector
-    aeqd = CRS.from_proj4(
-        f"+proj=aeqd +lat_0={lat0} +lon_0={lon0} "
-        f"+x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
-    )
-    proj = Projector(
+    require(dst, "dst", "units")
+    common = dict(
         src_crs=src["crs"],
-        dst_crs=aeqd,
         src_xy_units=src["xy_units"],
         dst_xy_units=dst["units"],
         src_z_units=src["z_units"],
         dst_z_units=dst["units"],
         src_z_positive=src["z_positive"],
         dst_z_positive="up",
-        anchor_geo=(lon0, lat0, depth_km),
-        anchor_local=tuple(model),
-        rotation_deg=rotation_deg,
     )
+    if "anchor" in dst:
+        if "crs" in dst:
+            log.warning("  dst.crs is ignored with an anchor (local AEQD frame).")
+        anchor = dst["anchor"]
+        require(anchor, "dst.anchor", "data", "model")
+        require(anchor["data"], "dst.anchor.data", "depth_km")
+        model = anchor["model"]
+        if len(model) != 3:
+            raise ValueError("dst.anchor.model must be [x, y, z].")
+
+        lon0, lat0 = parse_anchor_data(anchor["data"], src)
+        depth_km = float(anchor["data"]["depth_km"])
+        aeqd = CRS.from_proj4(
+            f"+proj=aeqd +lat_0={lat0} +lon_0={lon0} "
+            f"+x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
+        )
+        proj = Projector(
+            dst_crs=aeqd,
+            anchor_geo=(lon0, lat0, depth_km),
+            anchor_local=tuple(model),
+            rotation_deg=anchor.get("rotation_deg", 0.0) or None,
+            **common,
+        )
+    else:
+        require(dst, "dst", "crs")
+        if not CRS.from_user_input(dst["crs"]).is_projected:
+            raise ValueError("dst.crs must be a projected CRS when no anchor is given.")
+        proj = Projector(dst_crs=dst["crs"], **common)
 
     # dispatch
     if kind == "catalog":
