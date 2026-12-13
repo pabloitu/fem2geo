@@ -154,6 +154,8 @@ def compute(ax, model, site, params, cbar=True):
     angles, pairs = axes_misfit(k_vecs, m_vecs)
     for idx, (i, j) in enumerate(pairs):
         log.info(f"  {K_LOG[i]} <-> {labels[j]}: {angles[idx]:.1f} deg")
+        if i != j:
+            log.warning(f"  {K_LOG[i]} is closest to {labels[j]}, not to axis {i + 1}")
 
     sym = params["symbol"]
     legend.extend([

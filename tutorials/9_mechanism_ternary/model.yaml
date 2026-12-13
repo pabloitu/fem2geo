@@ -1,0 +1,24 @@
+job: ternary
+data: ../data/catalog_interface.csv
+filter: "depth < 40"
+projection: frohlich
+kostrov: true
+
+model: ../data/reverse_fault.vtu
+schema: adeli3
+tensor: stress
+site:
+  center: [8000, 6000, -2000]
+  radius: 200
+
+plot:
+  title: "Catalog v. model stress at a site"
+  key: true
+  model_style:
+    marker: "D"
+    s: 90
+    color: "gold"
+
+output:
+  dir: results/
+  figure: ternary_model.png

@@ -551,3 +551,50 @@ class TestRakeLines(unittest.TestCase):
             self.assertAlmostEqual(dot, 1.0, places=9)
             self.assertAlmostEqual(tr.line_enu2rake(v, s, d), r % 180.0, places=6)
             self.assertAlmostEqual(tr.line_enu2rake(-v, s, d), r % 180.0, places=6)
+
+
+class TestMechanisms(unittest.TestCase):
+
+    def test_pure_mechanisms(self):
+        ax = tm.pbt_axes([0.0, 0.0, 30.0], [45.0, 45.0, 90.0], [90.0, -90.0, 0.0])
+        pl = tm.pbt_plunges(ax)
+        np.testing.assert_allclose(pl[0], [0, 90, 0], atol=1e-9)
+        np.testing.assert_allclose(pl[1], [90, 0, 0], atol=1e-9)
+        np.testing.assert_allclose(pl[2], [0, 0, 90], atol=1e-9)
+        self.assertEqual(list(tm.fmc_class(pl)), ["R", "N", "SS"])
+
+    def test_axes_orthonormal_and_match_kostrov(self):
+        rng = np.random.default_rng(4)
+        s, d = rng.uniform(0, 360, 50), rng.uniform(5, 89, 50)
+        r = rng.uniform(-180, 180, 50)
+        ax = tm.pbt_axes(s, d, r)
+        eye = np.einsum("nij,nik->njk", ax, ax)
+        ref = np.broadcast_to(np.eye(3), eye.shape)
+        np.testing.assert_allclose(eye, ref, atol=1e-9)
+        for i in range(5):
+            K = tm.kostrov_tensor([s[i]], [d[i]], [r[i]])
+            vecs = np.linalg.eigh(K)[1]
+            for j in (0, 2):
+                dot = abs(np.dot(vecs[:, j], ax[i, :, j]))
+                self.assertAlmostEqual(dot, 1.0, places=9)
+
+    def test_fmc_regions(self):
+        pl = [[52, 34, 18], [52, 18, 34], [34, 18, 52], [8, 5, 80],
+              [18, 34, 52], [18, 52, 34], [34, 52, 18]]
+        self.assertEqual(list(tm.fmc_class(pl)), list(tm.FMC_CLASSES))
+
+    def test_ternary_corners(self):
+        pl = np.array([[90, 0, 0], [0, 90, 0], [0, 0, 90], [35.26, 35.26, 35.26]])
+        for proj in ("kaverina", "frohlich"):
+            x, y = tr.ternary_xy(pl, proj)
+            self.assertLess(x[0], 0)
+            self.assertGreater(x[1], 0)
+            self.assertAlmostEqual(x[0], -x[1], places=9)
+            self.assertAlmostEqual(x[2], 0.0, places=9)
+            self.assertGreater(y[2], y[0])
+            self.assertAlmostEqual(x[3], 0.0, places=3)
+            self.assertAlmostEqual(y[3], 0.0, places=3)
+
+    def test_ternary_unknown_projection(self):
+        with self.assertRaises(ValueError):
+            tr.ternary_xy([0, 0, 90], "hammer")

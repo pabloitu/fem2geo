@@ -125,7 +125,10 @@ def compute(ax, model, site, params, cbar=True):
     ps = params["pole_style"]
 
     if params["cell_show"]:
-        vecs = np.stack([model.dir_s1, model.dir_s2, model.dir_s3], axis=-1)
+        if params["which"] == "stress":
+            vecs = np.stack([model.dir_s1, model.dir_s2, model.dir_s3], axis=-1)
+        else:
+            vecs = model.eigenvectors(params["which"])
         if params["cell_style"] == "contour":
             stereo_axes_contour(ax, vecs, params["cell_props"])
         else:

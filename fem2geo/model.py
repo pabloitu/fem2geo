@@ -181,13 +181,13 @@ class Model:
         return self.grid.points
 
     @property
-    def n_points(self) -> np.ndarray:
-        """Mesh node coordinates, shape (N_points, 3)."""
+    def n_points(self) -> int:
+        """Number of mesh nodes."""
         return self.grid.n_points
 
     @property
-    def cells(self) -> int:
-        """Number of cells in the mesh."""
+    def cells(self) -> np.ndarray:
+        """Cell connectivity array of the mesh (VTK legacy layout)."""
         return self.grid.cells
 
     @property

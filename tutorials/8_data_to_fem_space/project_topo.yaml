@@ -11,19 +11,12 @@ src:
   z_units: m
   z_positive: up
   bbox:
-    lon: [-72.0, -69.0]
-    lat: [-37.5, -48.0]
+    lon: [-77.0, -69.0]
+    lat: [-49.0, -36.0]
 
 dst:
   units: m
-  crs: espg:32718
-  anchor:
-    data:
-      lon: -70.929
-      lat: -20.17
-      depth_km: 18
-    model: [0, 0, 0]
-    rotation_deg: 0
+  crs: epsg:32718
 
 output:
   dir: results/

@@ -1,7 +1,7 @@
 import mplstereonet
 import numpy as np
 
-from fem2geo.utils.transform import line_enu2sphe, line_rake2sphe
+from fem2geo.utils.transform import line_enu2sphe, line_rake2sphe, ternary_xy
 
 __all__ = [
     "get_style",
@@ -14,6 +14,8 @@ __all__ = [
     "stereo_contour",
     "stereo_axes",
     "stereo_axes_contour",
+    "ternary_frame",
+    "ternary_points",
 ]
 
 MODEL_COLORS = [
@@ -292,3 +294,99 @@ def stereo_axes_contour(ax, vecs, style):
     for i in range(3):
         p, a = line_enu2sphe(vecs[:, :, i])
         stereo_contour(ax, p, a, **style)
+
+TERNARY_CORNERS = {
+    "Normal": (90, 0, 0), "Reverse": (0, 90, 0), "Strike-slip": (0, 0, 90)
+}
+TERNARY_REGIONS = {
+    "N": (52, 34, 18), "N-SS": (52, 18, 34), "SS-N": (34, 18, 52), "SS": (8, 5, 80),
+    "SS-R": (18, 34, 52), "R-SS": (18, 52, 34), "R": (34, 52, 18),
+}
+
+
+def ternary_frame(ax, projection="kaverina", classes=True, regions=False, pure=67.5,
+                  fontsize=8, n=90):
+    """
+    Draw the octant of a mechanism ternary diagram.
+
+    The outline is where one of the P, T, B plunges is zero. With ``classes`` the
+    boundaries of :func:`fem2geo.utils.tensor.fmc_class` are drawn in white: a small
+    circle at ``pure`` degrees around each corner and the three lines of two equal
+    plunges through the centre.
+
+    Parameters
+    ----------
+    ax : matplotlib axes
+    projection : str
+        ``"kaverina"`` or ``"frohlich"``, see
+        :func:`~fem2geo.utils.transform.ternary_xy`.
+    classes : bool
+        Draw the class boundaries.
+    regions : bool
+        Write the class names inside their regions.
+    pure : float
+        Plunge in degrees of the pure-class boundary.
+    fontsize : float
+        Corner and region label size.
+    n : int
+        Points per boundary curve.
+
+    Returns
+    -------
+    numpy.ndarray, shape (M, 2)
+        Outline of the octant in diagram coordinates.
+    """
+    e = np.linspace(0.0, 90.0, n)
+    out = []
+    for i, j in ((0, 1), (2, 0), (1, 2)):
+        pl = np.zeros((n, 3))
+        pl[:, i], pl[:, j] = e, 90.0 - e
+        out.append(np.c_[ternary_xy(pl, projection)])
+    out = np.vstack(out)
+
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_xlim(out[:, 0].min() - 0.15, out[:, 0].max() + 0.15)
+    ax.set_ylim(out[:, 1].min() - 0.25, out[:, 1].max() + 0.25)
+    ax.fill(out[:, 0], out[:, 1], color="0.9", zorder=0)
+    ax.plot(np.r_[out[:, 0], out[0, 0]], np.r_[out[:, 1], out[0, 1]], color="0.4",
+            lw=0.8, zorder=1)
+
+    if classes:
+        g = np.linspace(0.0, np.pi / 2, n)
+        cp = np.cos(np.radians(pure))
+        for i in range(3):
+            pl = np.zeros((n, 3))
+            pl[:, i] = pure
+            others = [j for j in range(3) if j != i]
+            pl[:, others] = np.degrees(np.arcsin(cp * np.c_[np.cos(g), np.sin(g)]))
+            ax.plot(*ternary_xy(pl, projection), color="white", lw=1.0, zorder=1)
+        a = np.linspace(0.0, 45.0, n)
+        c = np.clip(1 - 2 * np.sin(np.radians(a)) ** 2, 0, 1)
+        c = np.degrees(np.arcsin(np.sqrt(c)))
+        for i in range(3):
+            pl = np.c_[a, a, a]
+            pl[:, i] = c
+            ax.plot(*ternary_xy(pl, projection), color="white", lw=1.0, zorder=1)
+
+    for name, pl in TERNARY_CORNERS.items():
+        x, y = ternary_xy(pl, projection)
+        top = name == "Strike-slip"
+        ax.text(x[0], y[0] + (0.07 if top else -0.09), name, ha="center",
+                va="bottom" if top else "top", fontsize=fontsize, color="0.35")
+    if regions:
+        for name, pl in TERNARY_REGIONS.items():
+            x, y = ternary_xy(pl, projection)
+            ax.text(x[0], y[0], name, ha="center", va="center", fontsize=fontsize,
+                    color="0.25")
+    return out
+
+
+def ternary_points(ax, plunges, projection="kaverina", **kwargs):
+    """
+    Scatter mechanisms on a ternary diagram from their (P, T, B) plunges.
+
+    Keyword arguments go to ``ax.scatter``.
+    """
+    x, y = ternary_xy(plunges, projection)
+    return ax.scatter(x, y, **kwargs)

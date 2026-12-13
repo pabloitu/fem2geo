@@ -10,4 +10,7 @@ dependencies:
   - pyvista
   - mplstereonet
   - pyyaml
+  - pandas
+  - pyproj
+  - rasterio
 

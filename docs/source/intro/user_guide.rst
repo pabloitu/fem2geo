@@ -138,11 +138,11 @@ Internally, ``fem2geo`` assumes:
        :align: center
 
        The stress tensor :math:`\boldsymbol{\sigma}` has three orthogonal eigenvectors:
-       :math:`\boldsymbol{\sigma}_1`, :math:`\boldsymbol{\sigma}_3`,
-       :math:`\boldsymbol{\sigma}_3`. along which the stress is purely
-       compressive or tensile (with no shear). In continuum mechanics the ordering is according
-       to the associated eigenvalues, with :math:`\sigma_1 \geq \sigma_2 \geq \sigma_3`, so
-       :math:`\sigma_3` is the most compressive and :math:`\sigma_1` the least.
+       :math:`\boldsymbol{\sigma}_1`, :math:`\boldsymbol{\sigma}_2`,
+       :math:`\boldsymbol{\sigma}_3`, along which the stress is purely
+       compressive or tensile (with no shear). Internally the eigenvalues are sorted in
+       ascending order, so index 0 is the most compressive. Plots and labels follow the
+       geology convention below, where :math:`\sigma_1` is the most compressive.
 
 
 However, ``fem2geo`` resulting stereoplots are always in **geology** convention:

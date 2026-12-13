@@ -15,8 +15,8 @@ fem2geo
    :target: https://pypi.org/project/fem2geo
    :alt: PyPI - Version
 
-.. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.19096967.svg
-   :target: https://doi.org/10.5281/zenodo.19096967
+.. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.19096112.svg
+   :target: https://doi.org/10.5281/zenodo.19096112
    :alt: DOI
 
 
@@ -146,6 +146,7 @@ Useful links
    tutorials/kostrov
    tutorials/tendency
    tutorials/multi-sites
+   tutorials/ternary
    tutorials/projections
 
 
@@ -162,7 +163,7 @@ Useful links
    :caption: Help & Reference
 
    reference/api_reference
-   Contributing <https://github.com/pabloitu/fem2geo/blob/master/CONTRIBUTING.md>
+   Contributing <https://github.com/pabloitu/fem2geo/blob/main/CONTRIBUTING.md>
    GitHub Repository <https://github.com/pabloitu/fem2geo>
    Getting Help <https://github.com/pabloitu/fem2geo/issues>
-   License <https://github.com/pabloitu/fem2geo/blob/master/LICENSE>
+   License <https://github.com/pabloitu/fem2geo/blob/main/LICENSE>
