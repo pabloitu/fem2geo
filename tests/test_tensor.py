@@ -176,15 +176,15 @@ class TestTendencies(unittest.TestCase):
         rng = np.random.default_rng(42)
         strikes = rng.uniform(0, 360, 100)
         dips = rng.uniform(1, 89, 100)
-        ts = tm.slip_tendency(S, strikes, dips)
+        ts = tm.slip_tendency(S, strikes, dips, normalize=True)
         self.assertTrue(np.all(ts >= 0))
         self.assertTrue(np.all(ts <= 1.0 + 1e-12))
         self.assertGreater(np.max(ts), 0.9)
 
     def test_slip_isotropic_zero(self):
-        S = 5.0 * np.eye(3)
-        ts = tm.slip_tendency(S, 30, 45)
-        self.assertAlmostEqual(ts, 0.0, places=10)
+        S = -5.0 * np.eye(3)
+        self.assertAlmostEqual(tm.slip_tendency(S, 30, 45), 0.0, places=10)
+        self.assertAlmostEqual(tm.slip_tendency(S, 30, 45, normalize=True), 0.0)
 
     def test_slip_wrong_sigma_shape_raises(self):
         with self.assertRaises(ValueError):
@@ -461,16 +461,38 @@ class TestTendencyValues(unittest.TestCase):
         self.assertEqual(tm.mohr_ts_max(S, pf=1.0), np.inf)
 
     def test_slip_peak_not_saturated(self):
-        ts = tm.slip_tendency(np.diag([-1.0, -2.0, -3.0]), self.strikes, self.dips)
+        S = np.diag([-1.0, -2.0, -3.0])
+        ts = tm.slip_tendency(S, self.strikes, self.dips, normalize=True)
         self.assertGreater(np.max(ts), 0.999)
         self.assertLess(np.mean(ts > 0.999), 0.01)
 
-    def test_slip_tensile_planes_nan(self):
+    def test_slip_tensile_planes(self):
         S = np.diag([-1.0, -2.0, -3.0])
         ts = tm.slip_tendency(S, self.strikes, self.dips, pf=1.5)
+        sn, _ = tm.plane_stress(S, self.strikes, self.dips, pf=1.5)
+        self.assertTrue(np.all(np.isinf(ts[sn <= 0])))
+        self.assertTrue(np.all(np.isfinite(ts[sn > 1e-9])))
+        ts = tm.slip_tendency(S, self.strikes, self.dips, pf=1.5, normalize=True)
         self.assertTrue(np.all(np.isnan(ts)))
-        ts = tm.slip_tendency(S, 0.0, 90.0, pf=0.0)
-        self.assertFalse(np.isnan(ts))
+
+    def test_slip_analytic(self):
+        S = np.diag([-1.0, -2.0, -3.0])
+        self.assertAlmostEqual(tm.slip_tendency(S, 0.0, 45.0), 0.5, places=12)
+        self.assertAlmostEqual(tm.slip_tendency(S, 0.0, 45.0, pf=1.0), 1.0, places=12)
+
+    def test_summarized_raw_sum(self):
+        S = np.diag([-1.0, -2.0, -3.0])
+        self.assertAlmostEqual(tm.summarized_tendency(S, 0.0, 45.0), 1.0, places=12)
+
+    def test_pressure_to_slip(self):
+        S = np.diag([-1.0, -2.0, -3.0])
+        dp = tm.pressure_to_slip(S, 0.0, 45.0, friction=0.5)
+        self.assertAlmostEqual(dp, 0.0, places=12)
+        dp = tm.pressure_to_slip(S, 0.0, 45.0, friction=0.25)
+        self.assertAlmostEqual(dp, -2.0, places=12)
+        ts = tm.slip_tendency(S, self.strikes, self.dips)
+        dp = tm.pressure_to_slip(S, self.strikes, self.dips, friction=0.6)
+        np.testing.assert_array_equal(dp < 0, ts > 0.6)
 
     def test_dilation_principal_planes(self):
         S = np.diag([-3.0, -2.0, -0.5])

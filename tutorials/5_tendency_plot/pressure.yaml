@@ -1,0 +1,31 @@
+job: tendency
+schema: adeli3
+variant: pressure_to_slip
+pore_pressure: 20.0
+friction: 0.6
+
+model: ../data/reverse_fault.vtu
+
+site:
+  center: [8000, 6000, -2000]
+  radius: 200
+  data: ../data/faults.csv
+
+plot:
+  title: "Pore pressure increase to slip (MPa)"
+  figsize: [9, 9]
+  dpi: 300
+  legend_size: 9
+  stress_values: true
+  crossplot: true
+  poles:
+    color: "black"
+    marker: "."
+    markersize: 10
+  colorbar:
+    levels: 12
+
+output:
+  dir: results/
+  figure: pressure_to_slip.png
+  crossplot: pressure_crossplot.png
