@@ -1,0 +1,16 @@
+job: resolved_shear
+schema: ./toy_solver.yaml
+
+model: ../data/synthetic_strike_slip.vtu
+
+site:
+  center: [0, 0, -5000]
+  radius: 1500
+  data: ./faults_synthetic.csv
+
+plot:
+  title: "Conjugate vertical faults at 30° from σ1"
+
+output:
+  dir: results/
+  figure: resolved_shear.png

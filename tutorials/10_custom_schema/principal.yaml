@@ -1,0 +1,15 @@
+job: principal_directions
+schema: ./toy_solver.yaml
+
+model: ../data/synthetic_strike_slip.vtu
+
+site:
+  center: [0, 0, -5000]
+  radius: 1500
+
+plot:
+  title: "Synthetic strike-slip model, toy solver schema"
+
+output:
+  dir: results/
+  figure: principal.png

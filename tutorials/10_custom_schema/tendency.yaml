@@ -1,0 +1,24 @@
+job: tendency
+schema: ./toy_solver.yaml
+variant: slip
+pore_pressure: 4.9e7                # hydrostatic at 5 km, in Pa like the model
+
+model: ../data/synthetic_strike_slip.vtu
+
+site:
+  center: [0, 0, -5000]
+  radius: 1500
+  data: ./faults_synthetic.csv
+
+plot:
+  title: "Slip tendency, hydrostatic pore pressure"
+  stress_values: true
+  crossplot: true
+  colorbar:
+    levels: 12
+    vmax: 1.2
+
+output:
+  dir: results/
+  figure: tendency.png
+  crossplot: crossplot.png

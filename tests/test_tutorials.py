@@ -34,6 +34,8 @@ def _discover_configs():
             continue
 
         for cfg_path in sorted(d.glob("**/*.yaml")):
+            if "job" not in (yaml.safe_load(cfg_path.read_text()) or {}):
+                continue
             rel = cfg_path.relative_to(_TUTORIALS_DIR).with_suffix("")
             yield str(rel), cfg_path
 

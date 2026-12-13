@@ -1,0 +1,14 @@
+solver: toy
+
+tensors:
+  stress:
+    components:
+      xx: S_xx
+      yy: S_yy
+      zz: S_zz
+      xy: S_xy
+      yz: S_yz
+      zx: S_xz
+
+fields:
+  fluid_pressure: Pf

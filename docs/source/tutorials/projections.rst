@@ -54,9 +54,9 @@ In this example:
   degrees for XY, kilometers for depth, positive downward.
 - ``src.bbox`` drops points outside the region before projection.
   Bboxes are always in lon/lat/depth_km, regardless of the source CRS.
-- ``dst.anchor`` pins the point ``(lon=-71.07, lat=-20.09, 15.6 km deep)``
-  to the local-frame coordinate ``(0, 0, -14)``.
-- ``dst.anchor.rotation_deg: -20`` rotates the model frame 20° clockwise
+- ``dst.anchor`` pins the point ``(lon=-71.1, lat=-20.17, 16 km deep)``
+  to the local-frame coordinate ``(0, 0, -12.8)``.
+- ``dst.anchor.rotation_deg: -10`` rotates the model frame 10° clockwise
   around the vertical axis through the anchor (a negative value is
   clockwise; positive is counter-clockwise).
 
@@ -64,7 +64,12 @@ The output is a ``.vtp`` file with one point per catalog entry and every
 numeric column preserved as point data.
 
 
-TODO: ADD FIGURE Earthquake catalog projected into the local model frame.
+.. figure:: ../_static/tutorials/projection_catalog.png
+   :alt: Earthquake catalog in the local model frame, coloured by depth.
+   :width: 70%
+   :align: center
+
+   Earthquake catalog in the local model frame, coloured by depth.
 
 Projecting a mesh
 -----------------
@@ -93,7 +98,12 @@ Points of note:
 - The output keeps the mesh topology and all original point data, written
   as ``.vtu``.
 
-TODO: ADD FIGURE Slab interface projected into the local model frame.
+.. figure:: ../_static/tutorials/projection_slab.png
+   :alt: Slab interface in the local model frame, coloured by elevation.
+   :width: 70%
+   :align: center
+
+   Slab interface in the local model frame, coloured by elevation.
 
 Projecting a raster
 -------------------
@@ -124,7 +134,12 @@ A few raster-specific details:
 - The output is a ``.vtp`` surface mesh ready to visualize in ParaView
   alongside the model, and the slab and catalog outputs.
 
-TODO: ADD FIGURE Topography raster projected into the local model frame.
+.. figure:: ../_static/tutorials/projection_topo.png
+   :alt: Topography in the local model frame, coloured by elevation.
+   :width: 70%
+   :align: center
+
+   Topography in the local model frame, coloured by elevation.
 
 Understanding the configuration
 -------------------------------
