@@ -143,7 +143,7 @@ def draw(model, params):
         fig.colorbar(
             mappable,
             ax=panel_axes,
-            label=tendency.CBAR_LABELS.get(params.get("variant", ""), ""),
+            label=params.get("cbar_label", ""),
             shrink=cb.get("shrink", 0.6),
             pad=cb.get("pad", 0.04),
             orientation=cb.get("orientation", "vertical"),

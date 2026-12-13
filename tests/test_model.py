@@ -147,10 +147,17 @@ class TestPrincipalDirections(unittest.TestCase):
         m = Model(_grid({**_COMP_DATA, "dir_s2": s2}), _SCHEMA_COMP)
         np.testing.assert_allclose(m.dir_s2, s2)
 
-    def test_deviatoric_trace_zero(self):
+    def test_vals_match_eigenvalues(self):
         m = self.m
-        np.testing.assert_allclose(
-            m.val_s1 + m.val_s2 + m.val_s3, 0, atol=1e-10)
+        vals = np.column_stack([m.val_s1, m.val_s2, m.val_s3])
+        np.testing.assert_allclose(vals, np.linalg.eigvalsh(m.stress), atol=1e-12)
+
+    def test_dirs_match_eigenvectors(self):
+        m = self.m
+        _, vecs = np.linalg.eigh(m.stress)
+        for d, i in ((m.dir_s1, 0), (m.dir_s3, 2)):
+            dots = np.abs(np.einsum("ij,ij->i", d, vecs[:, :, i]))
+            np.testing.assert_allclose(dots, 1, atol=1e-10)
 
 
 class TestEigen(unittest.TestCase):
@@ -435,3 +442,29 @@ class TestFromFilePathDispatch(unittest.TestCase):
         mock.assert_not_called()
 if __name__ == "__main__":
     unittest.main()
+
+class TestLithostatic(unittest.TestCase):
+
+    def test_no_block_keeps_solver_stress(self):
+        m = Model(_grid(_COMP_DATA), _SCHEMA_COMP)
+        self.assertIsNone(m.lithostatic())
+        np.testing.assert_allclose(m.stress, m.solver_stress)
+
+    def test_reference_added(self):
+        opts = {"density": 2000.0, "g": 10.0, "k0": 0.5, "length_unit": "km"}
+        schema = ModelSchema.load(_SCHEMA_COMP, lithostatic=opts)
+        self.assertIsNone(_SCHEMA_COMP.lithostatic)
+        m = Model(_grid(_COMP_DATA), schema)
+        d = m.stress - m.solver_stress
+        sv = -2000.0 * 10.0 * np.array([1, 1, 2, 2]) * 1e3 / 1e6
+        np.testing.assert_allclose(d[:, 2, 2], sv)
+        np.testing.assert_allclose(d[:, 0, 0], 0.5 * sv)
+        np.testing.assert_allclose(d[:, 0, 1], 0.0)
+
+    def test_above_surface_clipped(self):
+        pts = np.array([[0, 0, 1], [1, 0, 1], [1, 1, -1], [0, 1, -1]], dtype=float)
+        schema = ModelSchema.load(_SCHEMA_COMP, lithostatic={"stress_unit": "Pa"})
+        m = Model(_grid(_COMP_DATA, points=pts), schema)
+        d = m.stress - m.solver_stress
+        np.testing.assert_allclose(d[:2, 2, 2], 0.0)
+        np.testing.assert_allclose(d[2:, 2, 2], -2700.0 * 9.81)

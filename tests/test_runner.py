@@ -70,6 +70,10 @@ class TestResolveOutput(unittest.TestCase):
         self.assertEqual(out["dir"], (self.tmp / "results").resolve())
         self.assertTrue(out["dir"].is_dir())
 
+    def test_relative_dir_from_job_dir(self):
+        out = resolve_output({"output": {"dir": "results"}}, self.tmp)
+        self.assertEqual(out["dir"], (self.tmp / "results").resolve())
+
     def test_creates_missing_directory(self):
         target = self.tmp / "new_dir"
         self.assertFalse(target.exists())

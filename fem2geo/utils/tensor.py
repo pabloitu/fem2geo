@@ -13,9 +13,11 @@ __all__ = [
     "reconstruct_from_principals",
     "resolved_shear_enu",
     "resolved_rake",
+    "mohr_ts_max",
     "slip_tendency",
     "dilation_tendency",
     "summarized_tendency",
+    "pressure_to_slip",
     "kostrov_tensor",
     "axes_misfit",
 ]
@@ -373,186 +375,247 @@ def axes_misfit(vecs_a, vecs_b):
     return angles, pairs
 
 
-def slip_tendency(sigma, strikes, dips, eps=1e-12):
+def plane_stress(sigma, strikes, dips, pf=0.0):
     """
-    Normalized slip tendency Ts' for one or many planes.
-
-    Computes :math:`|\\tau| / |\\sigma_n|` normalized by the maximum slip tendency
-    achievable in the given stress state, so the result is always in
-    [0, 1]. A value of 1 corresponds to the optimally oriented plane
-    for slip (Morris et al., 1996).
-
-    The maximum slip tendency is found analytically from the three 2D
-    Mohr circles defined by pairs of principal stresses.
+    Effective normal stress and shear stress magnitude on planes.
 
     Parameters
     ----------
     sigma : array-like, shape (3, 3)
-        Stress tensor in ENU coordinates.
+        Stress tensor in ENU coordinates, compression negative.
+    strikes, dips : float or array-like
+        Plane orientations in degrees (right-hand rule).
+    pf : float
+        Pore fluid pressure, positive, in the units of ``sigma``.
+
+    Returns
+    -------
+    sn : numpy.ndarray, shape (N,)
+        Effective normal stress, compression positive.
+    tau : numpy.ndarray, shape (N,)
+        Shear stress magnitude.
+    """
+    S = np.asarray(sigma, dtype=float)
+    if S.shape != (3, 3):
+        raise ValueError("sigma must be shape (3, 3).")
+    n = np.atleast_2d(tr.plane_sphe2enu(strikes, dips))
+    t = n @ S.T
+    sn = np.einsum("ij,ij->i", t, n)
+    tau = np.linalg.norm(t - sn[:, None] * n, axis=1)
+    return -sn - pf, tau
+
+
+def principal_effective(sigma, pf=0.0):
+    """
+    Effective principal stresses, compression positive, sorted descending.
+
+    Returns ``(s1, s2, s3)`` with ``s1`` the most compressive.
+    """
+    return -np.linalg.eigvalsh(np.asarray(sigma, dtype=float)) - pf
+
+
+def mohr_ts_max(sigma, pf=0.0, eps=1e-12):
+    """
+    Maximum slip tendency over all plane orientations.
+
+    The maximum of :math:`\\tau / \\sigma_n'` lies on the outer Mohr circle, at the
+    tangent from the origin:
+
+    .. math::
+
+       T_{s,max} = \\frac{\\sigma_1' - \\sigma_3'}{2\\sqrt{\\sigma_1' \\sigma_3'}}
+
+    with effective principal stresses taken compression positive.
+
+    Parameters
+    ----------
+    sigma : array-like, shape (3, 3)
+        Stress tensor in ENU coordinates, compression negative.
+    pf : float
+        Pore fluid pressure, positive.
+    eps : float
+        Threshold for an isotropic stress or a zero least compressive stress.
+
+    Returns
+    -------
+    float
+        0 for an isotropic stress, ``inf`` if the least compressive effective
+        stress is not compressive.
+    """
+    s1, _, s3 = principal_effective(sigma, pf)
+    if s1 - s3 < eps:
+        return 0.0
+    if s3 < eps:
+        return np.inf
+    return float((s1 - s3) / (2.0 * np.sqrt(s1 * s3)))
+
+
+def slip_tendency(sigma, strikes, dips, pf=0.0, normalize=False, eps=1e-12):
+    """
+    Slip tendency :math:`T_s = \\tau / \\sigma_n'` for one or many planes.
+
+    Ratio of the resolved shear stress to the effective normal stress
+    :math:`\\sigma_n' = \\sigma_n - p_f`, compression positive (Morris et al., 1996;
+    Moeck et al., 2009). It is compared with the friction coefficient: planes with
+    :math:`T_s \\geq \\mu` are critically stressed. Planes with non-compressive
+    effective normal stress get ``inf``.
+
+    With ``normalize=True`` the result is :math:`T_s / T_{s,max}`, as plotted by
+    Morris et al. (1996). It ranks orientations within one stress state and is not
+    comparable between stress states. It is 0 for an isotropic stress and NaN when
+    the least compressive effective stress is not compressive.
+
+    Parameters
+    ----------
+    sigma : array-like, shape (3, 3)
+        Stress tensor in ENU coordinates, compression negative.
     strikes : float or array-like
         Strike angle(s) in degrees.
     dips : float or array-like
         Dip angle(s) in degrees.
+    pf : float
+        Pore fluid pressure, positive, in the units of ``sigma``.
+    normalize : bool
+        Divide by :func:`mohr_ts_max`.
     eps : float
-        Threshold for treating sigma_n or Ts_max as zero.
+        Threshold for near-zero stresses.
 
     Returns
     -------
     numpy.ndarray or float
-        Normalized slip tendency in [0, 1]. Scalar if input is
-        scalar, array otherwise.
+        Slip tendency. Scalar if input is scalar.
 
     References
     ----------
     Morris, A., Ferrill, D. A., & Henderson, D. B. (1996). Slip-tendency
     analysis and fault reactivation. *Geology*, 24(3), 275-278.
+
+    Moeck, I., Kwiatek, G., & Zimmermann, G. (2009). Slip tendency analysis, fault
+    reactivation potential and induced seismicity in a deep geothermal reservoir.
+    *J. Struct. Geol.*, 31(10), 1174-1182.
     """
-    S = np.asarray(sigma, dtype=float)
-    if S.shape != (3, 3):
-        raise ValueError("sigma must be shape (3, 3).")
+    scalar = np.ndim(strikes) == 0 and np.ndim(dips) == 0
+    sn, tau = plane_stress(sigma, strikes, dips, pf)
 
-    strikes = np.asarray(strikes, dtype=float)
-    dips = np.asarray(dips, dtype=float)
-    scalar = strikes.ndim == 0 and dips.ndim == 0
+    out = np.full(sn.shape, np.inf)
+    ok = sn > eps
+    out[ok] = tau[ok] / sn[ok]
 
-    n = np.atleast_2d(tr.plane_sphe2enu(strikes, dips))
-
-    t = n @ S.T
-    sigma_n = np.einsum("ij,ij->i", t, n)
-
-    t_n = sigma_n[:, None] * n
-    t_s = t - t_n
-    tau = np.linalg.norm(t_s, axis=1)
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        raw = tau / np.abs(sigma_n)
-    raw[np.abs(sigma_n) < eps] = 0.0
-
-    # Ts_max from the three 2D Mohr circles
-    ts_max = mohr_ts_max(S, eps)
-    if ts_max < eps:
-        out = np.zeros_like(raw)
-    else:
-        out = raw / ts_max
-
-    np.clip(out, 0.0, 1.0, out=out)
+    if normalize:
+        ts_max = mohr_ts_max(sigma, pf, eps)
+        if ts_max == 0.0:
+            out = np.zeros(sn.shape)
+        elif ts_max == np.inf:
+            out = np.full(sn.shape, np.nan)
+        else:
+            out = np.clip(out / ts_max, 0.0, 1.0)
     return float(out[0]) if scalar else out
-
-
-def mohr_ts_max(sigma, eps=1e-12):
-    """
-    Maximum slip tendency for a stress state.
-
-    For each pair of principal stresses (si, sj), the maximum
-    tau / |sigma_n| on the corresponding Mohr circle is
-    |si - sj| / |si + sj| (when si + sj != 0). Returns the
-    largest value across all three pairs.
-    """
-    eigs = np.linalg.eigvalsh(sigma)
-    ts = 0.0
-    for i in range(3):
-        for j in range(i + 1, 3):
-            si, sj = eigs[i], eigs[j]
-            denom = abs(si + sj)
-            if denom > eps:
-                ts = max(ts, abs(si - sj) / denom)
-    return ts
 
 
 def dilation_tendency(sigma, strikes, dips, eps=1e-12):
     """
     Dilation tendency :math:`T_d = (\\sigma_1 - \\sigma_n) / (\\sigma_1 - \\sigma_3)`.
 
+    With :math:`\\sigma_1` the most compressive principal stress. The ratio is the
+    same in either sign convention and does not depend on pore pressure. Range
+    [0, 1], NaN for an isotropic stress.
+
     Parameters
     ----------
     sigma : array-like, shape (3, 3)
-        Stress tensor in ENU coordinates.
+        Stress tensor in ENU coordinates, compression negative.
     strikes : float or array-like
         Strike angle(s) in degrees.
     dips : float or array-like
         Dip angle(s) in degrees.
     eps : float
-        Threshold for treating :math:`(\\sigma_1 - \\sigma_3)` as zero (near-isotropic).
+        Threshold for an isotropic stress.
 
     Returns
     -------
     numpy.ndarray or float
-        Dilation tendency values. Scalar if input is scalar,
-        array otherwise.
-
-    Notes
-    -----
-    For :math:`\\sigma_1` = min(eigenvalues), :math:`\\sigma_3` = max(eigenvalues) and
-    near-isotropic tensors where :math:`|\\sigma_1 - \\sigma_3| < \\epsilon`,
-    returns NaN.
-
+        Dilation tendency. Scalar if input is scalar.
     """
-    S = np.asarray(sigma, dtype=float)
-    if S.shape != (3, 3):
-        raise ValueError("sigma must be shape (3, 3).")
+    scalar = np.ndim(strikes) == 0 and np.ndim(dips) == 0
+    sn, _ = plane_stress(sigma, strikes, dips)
+    s1, _, s3 = principal_effective(sigma)
 
-    strikes = np.asarray(strikes, dtype=float)
-    dips = np.asarray(dips, dtype=float)
-    scalar = strikes.ndim == 0 and dips.ndim == 0
-
-    val = np.linalg.eigvalsh(S)
-    s1 = float(np.min(val))
-    s3 = float(np.max(val))
-
-    denom = s1 - s3
-    if abs(denom) < eps:
-        n = np.atleast_2d(tr.plane_sphe2enu(strikes, dips))
-        out = np.full(n.shape[0], np.nan, dtype=float)
-        return float(out[0]) if scalar else out
-
-    n = np.atleast_2d(tr.plane_sphe2enu(strikes, dips))
-
-    t = n @ S.T
-    sigma_n = np.einsum("ij,ij->i", t, n)
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        out = (s1 - sigma_n) / denom
-
+    out = np.full(sn.shape, np.nan)
+    if s1 - s3 >= eps:
+        out = np.clip((s1 - sn) / (s1 - s3), 0.0, 1.0)
     return float(out[0]) if scalar else out
 
 
-def summarized_tendency(sigma, strikes, dips, eps=1e-12):
+def summarized_tendency(sigma, strikes, dips, pf=0.0, eps=1e-12):
     """
-    Summarized reactivation tendency: Ts' + Td.
+    Summarized slip and dilation tendency :math:`T_{SD} = T_s + T_d`.
 
-    Sums the normalized slip tendency (Morris et al., 1996) and the
-    dilation tendency (Ferrill et al., 1999). Both components are in
-    [0, 1], so the result ranges from 0 (stable) to 2 (maximum
-    reactivation potential).
+    Sum of the raw :func:`slip_tendency` and :func:`dilation_tendency`, as defined
+    by Jolie et al. (2016). It inherits the divergence of :math:`T_s` as the
+    effective normal stress approaches zero, and is ``inf`` on planes with
+    non-compressive effective normal stress.
 
     Parameters
     ----------
     sigma : array-like, shape (3, 3)
-        Stress tensor in ENU coordinates.
+        Stress tensor in ENU coordinates, compression negative.
     strikes : float or array-like
         Strike angle(s) in degrees.
     dips : float or array-like
         Dip angle(s) in degrees.
+    pf : float
+        Pore fluid pressure, positive, in the units of ``sigma``.
     eps : float
-        Threshold for near-zero denominators.
+        Threshold for near-zero stresses.
 
     Returns
     -------
     numpy.ndarray or float
-        Combined tendency values in [0, 2].
+        Summarized tendency. Scalar if input is scalar.
 
     References
     ----------
-    Ferrill, D. A., Smart, K. J., & Morris, A. P. (2020). Fault failure
-    modes, deformation mechanisms, dilation tendency, slip tendency, and
-    conduits v. seals. *Geol. Soc. Lond. Spec. Publ.*, 496, 75-98.
+    Jolie, E., Klinkmueller, M., Moeck, I., & Bruhn, D. (2016). Linking gas fluxes
+    at Earth's surface with fracture zones in an active geothermal field.
+    *Geology*, 44(3), 187-190.
     """
-    ts = slip_tendency(sigma, strikes, dips, eps=eps)
+    ts = slip_tendency(sigma, strikes, dips, pf=pf, eps=eps)
     td = dilation_tendency(sigma, strikes, dips, eps=eps)
-    ts = np.asarray(ts, dtype=float)
-    td = np.asarray(td, dtype=float)
-    out = ts + td
+    out = np.asarray(ts) + np.asarray(td)
     return float(out) if out.ndim == 0 else out
+
+
+def pressure_to_slip(sigma, strikes, dips, pf=0.0, friction=0.6):
+    """
+    Pore pressure increase needed for Coulomb slip, :math:`\\sigma_n' - \\tau / \\mu`.
+
+    For a cohesionless plane, slip occurs when :math:`\\tau \\geq \\mu \\sigma_n'`.
+    The returned value is the additional pore pressure that brings the plane to
+    that condition, in the units of ``sigma``. Negative values mark planes already
+    beyond frictional failure.
+
+    Parameters
+    ----------
+    sigma : array-like, shape (3, 3)
+        Stress tensor in ENU coordinates, compression negative.
+    strikes : float or array-like
+        Strike angle(s) in degrees.
+    dips : float or array-like
+        Dip angle(s) in degrees.
+    pf : float
+        Pore fluid pressure, positive, in the units of ``sigma``.
+    friction : float
+        Friction coefficient :math:`\\mu`.
+
+    Returns
+    -------
+    numpy.ndarray or float
+        Pressure to slip. Scalar if input is scalar.
+    """
+    scalar = np.ndim(strikes) == 0 and np.ndim(dips) == 0
+    sn, tau = plane_stress(sigma, strikes, dips, pf)
+    out = sn - tau / friction
+    return float(out[0]) if scalar else out
 
 
 def kostrov_tensor(strikes, dips, rakes):

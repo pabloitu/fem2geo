@@ -41,7 +41,8 @@ def resolve_output(cfg: dict, job_dir: Path) -> dict:
     Resolve the output directory and create it.
 
     Returns the ``output`` block with ``dir`` resolved to an absolute
-    Path. Creates the directory if it doesn't exist.
+    Path, relative paths taken from the config directory. Creates the
+    directory if it doesn't exist.
 
     Parameters
     ----------
@@ -57,7 +58,8 @@ def resolve_output(cfg: dict, job_dir: Path) -> dict:
         The output config with ``dir`` set to an absolute Path.
     """
     out = dict(cfg.get("output", {}))
-    out["dir"] = Path(out.get("dir", job_dir)).resolve()
+    d = Path(out.get("dir", job_dir))
+    out["dir"] = (d if d.is_absolute() else Path(job_dir) / d).resolve()
     out["dir"].mkdir(parents=True, exist_ok=True)
     return out
 
