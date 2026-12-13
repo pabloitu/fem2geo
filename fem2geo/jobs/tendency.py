@@ -351,8 +351,8 @@ def draw(model, site, params):
         phi = float((val[1] - val[2]) / (val[0] - val[2]))
         title = (
             f"{title}\n"
-            rf"$\sigma_1={val[0]:.3f}$, "
-            rf"$\sigma_3={val[2]:.3f}$, "
+            rf"$\sigma_1={val[0]:.4g}$, "
+            rf"$\sigma_3={val[2]:.4g}$, "
             rf"$\phi={phi:.2f}$"
         )
     ax.set_title(title, y=1.05)
