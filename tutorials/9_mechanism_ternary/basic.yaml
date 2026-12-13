@@ -1,0 +1,10 @@
+job: ternary
+data: ../data/catalog_interface.csv
+projection: kaverina
+
+plot:
+  title: "Interface catalog mechanisms"
+
+output:
+  dir: results/
+  figure: ternary_basic.png

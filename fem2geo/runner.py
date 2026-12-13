@@ -18,6 +18,7 @@ _JOBS = {
     "resolved_shear": "fem2geo.jobs.resolved_shear",
     "kostrov": "fem2geo.jobs.kostrov",
     "project": "fem2geo.jobs.project",
+    "ternary": "fem2geo.jobs.ternary",
     "sites.principal_directions": "fem2geo.jobs.sites",
     "sites.fracture": "fem2geo.jobs.sites",
     "sites.resolved_shear": "fem2geo.jobs.sites",

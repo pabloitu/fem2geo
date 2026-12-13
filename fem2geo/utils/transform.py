@@ -10,6 +10,7 @@ __all__ = [
     "slip_rake2enu", "slip_enu2rake",
     "plane_sphe2enu", "plane_sphe2ned", "plane_pole2sphe",
     "grid_nodes", "grid_centers",
+    "ternary_xy",
 ]
 
 def unit(v):
@@ -516,3 +517,45 @@ def grid_centers(mesh_strikes, mesh_dips):
     s = (mesh_strikes[:-1, :-1] + mesh_strikes[:-1, 1:]) / 2.0
     d = (mesh_dips[:-1, :-1] + mesh_dips[1:, :-1]) / 2.0
     return s, d
+
+# ternary diagrams of mechanisms
+
+def ternary_xy(plunges, projection="kaverina"):
+    """
+    Ternary diagram coordinates of mechanisms from their (P, T, B) plunges.
+
+    The plunges give the unit vector ``(sin P, sin T, sin B)`` on the octant of the
+    focal sphere. ``"frohlich"`` projects it gnomonically from the centre of the
+    sphere onto the plane tangent at the octant centre (Frohlich, 1992), so the
+    octant is a straight-edged triangle. ``"kaverina"`` uses the Lambert azimuthal
+    equal-area projection about the same centre (Kaverina et al., 1996), so equal
+    areas of the sphere keep equal areas on the diagram.
+
+    Parameters
+    ----------
+    plunges : array-like, shape (N, 3) or (3,)
+        Plunges of P, T and B in degrees.
+    projection : str
+        ``"kaverina"`` or ``"frohlich"``.
+
+    Returns
+    -------
+    x, y : numpy.ndarray, shape (N,)
+        Normal-faulting corner at the lower left, reverse at the lower right and
+        strike-slip at the top.
+    """
+    p, t, b = np.radians(np.atleast_2d(np.asarray(plunges, dtype=float))).T
+    z = np.arctan2(np.sin(t), np.sin(p)) - np.pi / 4
+    c = np.arcsin(1.0 / np.sqrt(3.0))
+    cosd = np.sin(c) * np.sin(b) + np.cos(c) * np.cos(b) * np.cos(z)
+    x = np.cos(b) * np.sin(z)
+    y = np.cos(c) * np.sin(b) - np.sin(c) * np.cos(b) * np.cos(z)
+    if projection == "frohlich":
+        k = 1.0 / cosd
+    elif projection == "kaverina":
+        k = np.sqrt(2.0 / (1.0 + cosd))
+    else:
+        raise ValueError(
+            f"Unknown projection '{projection}'. Use 'kaverina' or 'frohlich'."
+        )
+    return k * x, k * y

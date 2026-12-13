@@ -1,0 +1,18 @@
+job: ternary
+data: ../data/mechanisms_synthetic.csv
+group_by: regime
+groups: [extension, strike-slip, compression]
+projection: kaverina
+kostrov: true
+
+plot:
+  title: "Synthetic mechanisms by regime"
+  ncols: 4
+  points:
+    alpha: 0.5
+    size: 8
+
+output:
+  dir: results/
+  figure: ternary_grouped.png
+  table: mechanisms_classified.csv

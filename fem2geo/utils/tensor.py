@@ -20,6 +20,9 @@ __all__ = [
     "pressure_to_slip",
     "kostrov_tensor",
     "axes_misfit",
+    "pbt_axes",
+    "pbt_plunges",
+    "fmc_class",
 ]
 
 # Voigt ordering: [xx, yy, zz, xy, yz, zx] -> (i, j) symmetric tensor
@@ -662,3 +665,88 @@ def kostrov_tensor(strikes, dips, rakes):
     K *= 0.5
 
     return K
+
+
+def pbt_axes(strikes, dips, rakes):
+    """
+    P, T and B axes of double-couple mechanisms in ENU.
+
+    With the hanging-wall normal ``n`` and the slip ``s`` of one nodal plane,
+    :math:`P = (n - s)/\\sqrt{2}`, :math:`T = (n + s)/\\sqrt{2}` and
+    :math:`B = n \\times s`.
+    T is the extension axis of the dyad used in :func:`kostrov_tensor`.
+
+    Parameters
+    ----------
+    strikes, dips, rakes : array-like, shape (N,)
+        Nodal plane in degrees (right-hand rule, Aki & Richards rake).
+
+    Returns
+    -------
+    numpy.ndarray, shape (N, 3, 3)
+        Axes as columns: ``[:, :, 0]`` P, ``[:, :, 1]`` B, ``[:, :, 2]`` T, the same
+        order as the eigenvectors of a Kostrov or stress tensor.
+    """
+    s = np.atleast_2d(tr.slip_rake2enu(strikes, dips, rakes))
+    n = np.atleast_2d(tr.plane_sphe2enu(strikes, dips))
+    p, t = (n - s) / np.sqrt(2), (n + s) / np.sqrt(2)
+    return np.stack([p, np.cross(n, s), t], axis=-1)
+
+
+def pbt_plunges(axes):
+    """
+    Plunges in degrees of P, T and B axes.
+
+    Parameters
+    ----------
+    axes : array-like, shape (N, 3, 3) or (3, 3)
+        Axes as columns in the order P, B, T, as returned by :func:`pbt_axes` or by
+        the eigenvectors of a tensor in ascending order.
+
+    Returns
+    -------
+    numpy.ndarray, shape (N, 3)
+        Plunges of P, T and B, in that order.
+    """
+    a = np.asarray(axes, dtype=float)
+    if a.ndim == 2:
+        a = a[None]
+    pl = np.degrees(np.arcsin(np.clip(np.abs(a[:, 2, :]), 0.0, 1.0)))
+    return pl[:, [0, 2, 1]]
+
+
+FMC_CLASSES = ("N", "N-SS", "SS-N", "SS", "SS-R", "R-SS", "R")
+
+
+def fmc_class(plunges, pure=67.5):
+    """
+    Mechanism class from the (P, T, B) plunges.
+
+    A pure class (N, SS, R) where the largest plunge is ``pure`` degrees or more.
+    Otherwise the class is named by the largest plunge and then the larger of the
+    other two, except that P and T next to each other stay normal or reverse. These
+    are the seven regions drawn by :func:`fem2geo.plots.ternary_frame`, after the FMC
+    diagram of Alvarez-Gomez (2019).
+
+    Parameters
+    ----------
+    plunges : array-like, shape (N, 3)
+        Plunges of P, T and B in degrees.
+    pure : float
+        Plunge in degrees above which a mechanism is of a pure class.
+
+    Returns
+    -------
+    numpy.ndarray of str, shape (N,)
+    """
+    pl = np.atleast_2d(np.asarray(plunges, dtype=float))
+    order = np.argsort(-pl, axis=1)
+    big, second = order[:, 0], order[:, 1]
+    name = {
+        (0, 1): "N", (0, 2): "N-SS", (2, 0): "SS-N", (2, 1): "SS-R",
+        (1, 2): "R-SS", (1, 0): "R",
+    }
+    out = np.array([name[(i, j)] for i, j in zip(big, second)], dtype=object)
+    top = pl.max(axis=1) >= pure
+    out[top] = np.array(["N", "R", "SS"], dtype=object)[big[top]]
+    return out
